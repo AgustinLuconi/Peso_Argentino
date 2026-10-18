@@ -122,4 +122,48 @@ export class NewsletterRepository {
     // Retornar conteo real sumando base institucional para presentación
     return count;
   }
+
+  /**
+   * Obtiene la lista de suscriptores activos para despacho en lote
+   */
+  static async getActiveSubscribers(
+    frequency?: NewsletterFrequency
+  ): Promise<readonly SubscriberRecord[]> {
+    if (!DatabaseConnection.isConfigured()) {
+      return [];
+    }
+
+    try {
+      const sql = frequency
+        ? `SELECT id, email, frequency, include_breaking_alerts as "includeBreakingAlerts", topics_json as "topicsJson", status, created_at as "createdAt"
+           FROM newsletter_subscribers WHERE status = 'active' AND frequency = $1`
+        : `SELECT id, email, frequency, include_breaking_alerts as "includeBreakingAlerts", topics_json as "topicsJson", status, created_at as "createdAt"
+           FROM newsletter_subscribers WHERE status = 'active'`;
+
+      const params = frequency ? [frequency] : [];
+      const rows = await DatabaseConnection.query<RawSubscriberRow>(sql, params);
+
+      return rows.map((r) => {
+        let topics: readonly string[] = [];
+        try {
+          topics = JSON.parse(r.topicsJson);
+        } catch {
+          topics = [];
+        }
+
+        return {
+          id: r.id,
+          email: r.email,
+          frequency: r.frequency,
+          includeBreakingAlerts: r.includeBreakingAlerts,
+          topics,
+          status: r.status,
+          createdAt: r.createdAt,
+        };
+      });
+    } catch (err) {
+      console.error('[NewsletterRepository] Error obteniendo suscriptores:', err);
+      return [];
+    }
+  }
 }

@@ -356,6 +356,55 @@ v1Router.get('/newsletter/download-html', (_req: Request, res: Response) => {
   }
 });
 
+v1Router.get('/newsletter/unsubscribe-direct', async (req: Request, res: Response) => {
+  try {
+    const email = String(req.query.email || '').trim();
+    if (email) {
+      await NewsletterService.unsubscribe(email);
+    }
+
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.send(`<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Desuscripción Confirmada - Peso Argentino Intelligence</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body style="margin: 0; padding: 0; background-color: #0b1329; color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh;">
+  <div style="max-width: 480px; width: 90%; background-color: #0f172a; border: 1px solid rgba(251, 191, 36, 0.3); border-radius: 16px; padding: 36px 28px; text-align: center; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);">
+    <div style="font-size: 24px; font-weight: 800; color: #ffffff; margin-bottom: 8px;">
+      PESO ARGENTINO <span style="color: #fbbf24; font-weight: 300;">INTELLIGENCE</span>
+    </div>
+    <div style="width: 48px; height: 48px; background-color: rgba(34, 197, 94, 0.15); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 20px auto; color: #22c55e; font-size: 24px;">
+      ✓
+    </div>
+    <h1 style="font-size: 18px; font-weight: bold; margin-bottom: 12px; color: #ffffff;">
+      Desuscripción Confirmada
+    </h1>
+    <p style="font-size: 13px; color: #94a3b8; line-height: 1.6; margin-bottom: 24px;">
+      Tu dirección <strong>${email || 'registrada'}</strong> ha sido dada de baja exitosamente del Briefing Financiero diario. Ya no recibirás más correos periódicos.
+    </p>
+    <a href="/" style="display: inline-block; background-color: #fbbf24; color: #0b1329; font-weight: bold; font-size: 13px; padding: 10px 20px; border-radius: 10px; text-decoration: none; transition: opacity 0.2s;">
+      Volver al Monitor en Vivo
+    </a>
+  </div>
+</body>
+</html>`);
+  } catch (error: unknown) {
+    res.status(500).json({ success: false, error: getErrorMessage(error) });
+  }
+});
+
+v1Router.post('/newsletter/dispatch-batch', async (_req: Request, res: Response) => {
+  try {
+    const report = await EmailDispatcherService.dispatchDailyBatch();
+    res.json({ success: true, data: report });
+  } catch (error: unknown) {
+    res.status(500).json({ success: false, message: getErrorMessage(error) });
+  }
+});
+
 // 12. Centro de Exportación de Reportes Institucionales
 v1Router.get('/reports/export-csv', async (_req: Request, res: Response) => {
   try {

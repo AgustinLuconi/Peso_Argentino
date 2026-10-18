@@ -39,6 +39,18 @@ Plataforma integral de analítica macroeconómica, seguimiento del mercado cambi
    - **Motor Dual Gratuito**: Integración con Google Gemini Flash (Free Tier) y fallback local instantáneo de 0ms (`FinancialNlpAdapter`).
    - Clasificación automatizada de noticias financieras en tiempo real (Sentimiento, Nivel de Impacto, Activos Afectados y Mecanismo de Transmisión).
 
+7. **Herramientas Financieras & Arbitraje Interactivo**:
+   - **Calculadora de Arbitraje & Brechas Cambiarias**: Matriz cruzada de brechas en tiempo real ($N \times N$) y simuladores de Canje Cable (MEP ➔ CCL) y arbitraje Cripto (USDT ➔ MEP) con comisiones de ALyC y parking.
+   - **Proyector de Tasa Real (Ecuación de Fisher)**: Comparativa multidimensional en 3 columnas de Plazo Fijo Tradicional vs Lecaps/Boncaps vs Bonos CER indexados frente a inflación esperada (REM BCRA, INDEC IPC o escenario propio) en horizontes de 30 a 365 días.
+   - **Centro de Exportación de Reportes**: Descarga de Dossier Ejecutivo de Mercado en PDF (print-ready A4) y exportación de libro de datos contable en Excel / CSV con todas las cotizaciones y tasas de 32 bancos.
+
+8. **Newsletter Institucional & Despacho Automatizado**:
+   - **Briefing Financiero Diario**: Resumen ejecutivo al cierre del mercado, monitor cambiario con variaciones 24h, indicadores del BCRA y curva soberana sin emojis informales.
+   - **Motor de Despacho Híbrido**: Integración nativa con la API de Resend y fallback local resiliente.
+   - **Editorial Asistido por IA**: Generación de análisis de cierre con Google Gemini Flash.
+   - **Scheduler en Segundo Plano**: Despacho automático de lunes a viernes a las 17:30 hs (hora de Buenos Aires).
+   - **Desuscripción en 1 Clic**: Enlace directo en el pie de página del correo con confirmación web inmediata.
+
 ---
 
 ## 🛠️ Stack Tecnológico & Arquitectura

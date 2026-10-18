@@ -1,4 +1,5 @@
 import { NewsletterService } from './NewsletterService';
+import { NewsletterRepository } from '../../core/database/repositories/NewsletterRepository';
 
 export interface DispatchResult {
   readonly success: boolean;
@@ -10,12 +11,20 @@ export interface DispatchResult {
   readonly htmlPreviewLength: number;
 }
 
+export interface BatchDispatchReport {
+  readonly totalSubscribers: number;
+  readonly sentCount: number;
+  readonly simulatedCount: number;
+  readonly failedCount: number;
+  readonly timestamp: string;
+}
+
 export class EmailDispatcherService {
   /**
    * Genera una plantilla HTML responsive corporativa optimizada para clientes de correo
    * (Gmail, Outlook, Apple Mail), sin emojis informales y con tipografía institucional.
    */
-  static generateCorporateHtmlEmail(): string {
+  static generateCorporateHtmlEmail(recipientEmail?: string): string {
     const preview = NewsletterService.getSamplePreview();
     const { metadata, executiveSummary, keyHighlights, quotes, macroIndicators, sovereignBonds } = preview;
 
@@ -214,7 +223,11 @@ export class EmailDispatcherService {
         Informe elaborado por <strong>Peso Argentino Intelligence</strong>. Fuentes: BCRA, INDEC, BNA, BYMA y Reserva Federal.
       </p>
       <p style="margin: 0; color: #64748b;">
-        Este mensaje fue enviado a su casilla registrada. Para cambiar su frecuencia o temas, configure sus preferencias en el portal web.
+        Este mensaje fue enviado a ${recipientEmail ? `<strong>${recipientEmail}</strong>` : 'su casilla registrada'}.
+        <br>
+        <a href="/api/v1/newsletter/unsubscribe-direct?email=${encodeURIComponent(recipientEmail || '')}" style="color: #fbbf24; text-decoration: underline; margin-top: 4px; display: inline-block;">
+          Desuscribirme de este boletín financiero
+        </a>
       </p>
     </div>
 
@@ -246,7 +259,7 @@ export class EmailDispatcherService {
 
     const preview = NewsletterService.getSamplePreview();
     const subject = preview.metadata.subject;
-    const html = this.generateCorporateHtmlEmail();
+    const html = this.generateCorporateHtmlEmail(rawEmail);
     const resendApiKey = process.env.RESEND_API_KEY;
 
     if (resendApiKey) {
@@ -295,6 +308,56 @@ export class EmailDispatcherService {
       subject,
       timestamp: new Date().toISOString(),
       htmlPreviewLength: html.length,
+    };
+  }
+
+  /**
+   * Ejecuta el despacho masivo diario para todos los suscriptores activos
+   */
+  static async dispatchDailyBatch(): Promise<BatchDispatchReport> {
+    console.log('[EmailDispatcher] 🚀 Iniciando lote diario de despacho de Newsletter...');
+    const subscribers = await NewsletterRepository.getActiveSubscribers('daily');
+    const timestamp = new Date().toISOString();
+
+    if (subscribers.length === 0) {
+      console.log('[EmailDispatcher] ℹ️ No hay suscriptores activos para despacho diario.');
+      return {
+        totalSubscribers: 0,
+        sentCount: 0,
+        simulatedCount: 0,
+        failedCount: 0,
+        timestamp,
+      };
+    }
+
+    let sentCount = 0;
+    let simulatedCount = 0;
+    let failedCount = 0;
+
+    for (const sub of subscribers) {
+      try {
+        const res = await this.dispatchEmail(sub.email);
+        if (res.status === 'sent_resend') {
+          sentCount++;
+        } else if (res.status === 'simulated_local') {
+          simulatedCount++;
+        } else {
+          failedCount++;
+        }
+      } catch (e) {
+        console.error(`[EmailDispatcher] ❌ Error despachando a ${sub.email}:`, e);
+        failedCount++;
+      }
+    }
+
+    console.log(`[EmailDispatcher] 🏁 Lote completado: ${sentCount} enviados, ${simulatedCount} simulados, ${failedCount} fallidos.`);
+
+    return {
+      totalSubscribers: subscribers.length,
+      sentCount,
+      simulatedCount,
+      failedCount,
+      timestamp,
     };
   }
 }
