@@ -69,4 +69,33 @@ export class NewsletterApiClient {
     }
     return null;
   }
+
+  /**
+   * Despacha el ejemplar por correo electrónico al destinatario indicado
+   */
+  static async dispatchEmail(email: string): Promise<{ success: boolean; message: string; status?: string }> {
+    try {
+      const res = await fetch(`${this.BASE_URL}/dispatch`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        return {
+          success: false,
+          message: err.message || 'Error al despachar el correo.',
+        };
+      }
+
+      return (await res.json()) as { success: boolean; message: string; status?: string };
+    } catch {
+      return {
+        success: false,
+        message: 'No se pudo contactar con el servidor de despacho.',
+      };
+    }
+  }
 }
+

@@ -13,13 +13,15 @@ import { TrendIndicator } from '@core/ui/components/TrendIndicator';
 import { Button } from '@core/ui/components/Button';
 import { PageHeader } from '@core/ui/components/PageHeader';
 import { smartCache } from '@core/infrastructure/SmartCacheAdapter';
-import { RefreshCw, CheckCircle2 } from 'lucide-react';
+import { RefreshCw, CheckCircle2, ArrowRightLeft, FileSpreadsheet } from 'lucide-react';
+import { useApp } from '@app/providers/AppContext';
 
 export const DashboardView: React.FC<{
   onNavigateToBondDetail?: () => void;
   onNavigateToMarkets?: () => void;
   activeSubItem?: string | null;
 }> = ({ onNavigateToBondDetail, onNavigateToMarkets, activeSubItem }) => {
+  const { navigateTo } = useApp();
   const [data, setData] = useState<DashboardMetricsDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -116,6 +118,24 @@ export const DashboardView: React.FC<{
               {refreshing ? 'Actualizando...' : 'Refrescar Datos'}
             </Button>
 
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigateTo('financial-tools', 'arbitrage')}
+              icon={<ArrowRightLeft size={14} className="text-gold" />}
+            >
+              Arbitraje & Brechas
+            </Button>
+
+            <Button
+              variant="gold"
+              size="sm"
+              onClick={() => navigateTo('financial-tools', 'dossier')}
+              icon={<FileSpreadsheet size={14} />}
+            >
+              Exportar Dossier
+            </Button>
+
             {onNavigateToMarkets && (
               <Button
                 variant="outline"
@@ -128,7 +148,7 @@ export const DashboardView: React.FC<{
 
             {onNavigateToBondDetail && (
               <Button
-                variant="gold"
+                variant="outline"
                 size="sm"
                 onClick={onNavigateToBondDetail}
               >

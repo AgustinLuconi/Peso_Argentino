@@ -9,6 +9,11 @@ import {
   Clock,
   Building,
   User,
+  Mail,
+  Download,
+  Printer,
+  Send,
+  CheckCircle2,
 } from 'lucide-react';
 import { NewsletterPreviewData } from '@features/newsletter/domain/NewsletterTypes';
 import { NewsletterApiClient } from '@features/newsletter/infrastructure/NewsletterApiClient';
@@ -26,6 +31,10 @@ export const NewsletterPreviewModal: React.FC<NewsletterPreviewModalProps> = ({
 }) => {
   const [preview, setPreview] = useState<NewsletterPreviewData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [dispatchEmail, setDispatchEmail] = useState<string>('');
+  const [isDispatching, setIsDispatching] = useState<boolean>(false);
+  const [dispatchSuccess, setDispatchSuccess] = useState<string | null>(null);
+  const [showDispatchInput, setShowDispatchInput] = useState<boolean>(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -339,10 +348,76 @@ export const NewsletterPreviewModal: React.FC<NewsletterPreviewModalProps> = ({
         </div>
 
         {/* Modal Bottom Action Bar */}
-        <div className="px-6 py-3.5 border-t border-white/10 bg-slate-950 flex items-center justify-between">
-          <span className="text-xs text-slate-400 hidden sm:inline font-sans">
-            📬 Este formato se adapta automáticamente a tu cliente de correo (Gmail, Outlook, Apple Mail).
-          </span>
+        <div className="px-6 py-3.5 border-t border-white/10 bg-slate-950 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            {showDispatchInput ? (
+              <div className="flex items-center gap-2 w-full sm:w-auto animate-in fade-in">
+                <input
+                  type="email"
+                  placeholder="ejemplo@correo.com"
+                  value={dispatchEmail}
+                  onChange={(e) => setDispatchEmail(e.target.value)}
+                  className="px-3 py-1.5 rounded-lg bg-slate-900 border border-white/20 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-gold"
+                />
+                <button
+                  disabled={isDispatching || !dispatchEmail}
+                  onClick={async () => {
+                    setIsDispatching(true);
+                    setDispatchSuccess(null);
+                    const res = await NewsletterApiClient.dispatchEmail(dispatchEmail);
+                    setIsDispatching(false);
+                    setDispatchSuccess(res.message);
+                    setTimeout(() => setDispatchSuccess(null), 5000);
+                  }}
+                  className="px-3 py-1.5 bg-gold text-slate-950 text-xs font-bold rounded-lg hover:bg-gold-light transition-all flex items-center gap-1 disabled:opacity-50"
+                >
+                  <Send size={13} />
+                  {isDispatching ? 'Enviando...' : 'Enviar'}
+                </button>
+                <button
+                  onClick={() => setShowDispatchInput(false)}
+                  className="text-xs text-slate-400 hover:text-white px-2"
+                >
+                  Cancelar
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setShowDispatchInput(true)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 border border-white/10 text-xs text-slate-300 hover:text-gold hover:border-gold/40 transition-colors"
+                >
+                  <Mail size={13} />
+                  Enviar a mi correo
+                </button>
+
+                <button
+                  onClick={() => {
+                    window.location.href = '/api/v1/newsletter/download-html';
+                  }}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 border border-white/10 text-xs text-slate-300 hover:text-white hover:border-white/30 transition-colors"
+                >
+                  <Download size={13} />
+                  Descargar HTML
+                </button>
+
+                <button
+                  onClick={() => window.print()}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 border border-white/10 text-xs text-slate-300 hover:text-white hover:border-white/30 transition-colors"
+                >
+                  <Printer size={13} />
+                  Imprimir
+                </button>
+              </div>
+            )}
+
+            {dispatchSuccess && (
+              <span className="text-[11px] text-emerald-400 flex items-center gap-1 pl-2 font-medium">
+                <CheckCircle2 size={12} /> {dispatchSuccess}
+              </span>
+            )}
+          </div>
+
           <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
             <button
               onClick={onClose}

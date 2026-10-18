@@ -11,6 +11,7 @@ import {
   X,
   CircleDot,
   Layers,
+  ArrowRightLeft,
 } from 'lucide-react';
 import { clsx } from 'clsx';
 
@@ -21,7 +22,8 @@ export type NavigationFeatureId =
   | 'bond-detail'
   | 'institutional-stats'
   | 'political-analysis'
-  | 'news-intelligence';
+  | 'news-intelligence'
+  | 'financial-tools';
 
 export interface SidebarNavigationProps {
   activeFeature: NavigationFeatureId;
@@ -142,6 +144,18 @@ export const SidebarNavigation: React.FC<SidebarNavigationProps> = ({
       subItems: [
         { id: 'brief', label: 'Síntesis Ejecutiva con IA' },
         { id: 'critical', label: 'Cables de Impacto Crítico' },
+      ],
+    },
+    {
+      id: 'financial-tools',
+      label: 'Herramientas & Arbitraje',
+      sublabel: 'Brechas, Tasa Real & Dossier',
+      icon: <ArrowRightLeft size={18} />,
+      badge: 'NUEVO',
+      subItems: [
+        { id: 'arbitrage', label: 'Calculadora de Arbitraje & Brechas' },
+        { id: 'real-rate', label: 'Proyector de Tasa Real (Lecaps vs CER)' },
+        { id: 'dossier', label: 'Exportador de Reportes (PDF/Excel)' },
       ],
     },
   ];

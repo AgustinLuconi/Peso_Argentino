@@ -8,6 +8,8 @@ import { PoliticalService } from './modules/political/PoliticalService';
 import { NewsService } from './modules/news/NewsService';
 import { LlmService } from './modules/llm/application/LlmService';
 import { NewsletterService } from './modules/newsletter/NewsletterService';
+import { EmailDispatcherService } from './modules/newsletter/EmailDispatcherService';
+import { ReportExporterService } from './modules/reports/ReportExporterService';
 import { globalCache } from './core/cache/MemoryCache';
 import { globalApiRateLimiter, llmApiRateLimiter } from './core/middleware/RateLimiter';
 import { QuotesHistoryRepository } from './core/database/repositories/QuotesHistoryRepository';
@@ -329,4 +331,53 @@ v1Router.get('/newsletter/sample-preview', (_req: Request, res: Response) => {
     res.status(500).json({ success: false, error: getErrorMessage(error) });
   }
 });
+
+v1Router.post('/newsletter/dispatch', async (req: Request, res: Response) => {
+  try {
+    const { email } = req.body || {};
+    const result = await EmailDispatcherService.dispatchEmail(email);
+    res.json(result);
+  } catch (error: unknown) {
+    res.status(500).json({ success: false, message: getErrorMessage(error) });
+  }
+});
+
+v1Router.get('/newsletter/download-html', (_req: Request, res: Response) => {
+  try {
+    const html = EmailDispatcherService.generateCorporateHtmlEmail();
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename="briefing-financiero-peso-argentino.html"'
+    );
+    res.send(html);
+  } catch (error: unknown) {
+    res.status(500).json({ success: false, error: getErrorMessage(error) });
+  }
+});
+
+// 12. Centro de Exportación de Reportes Institucionales
+v1Router.get('/reports/export-csv', async (_req: Request, res: Response) => {
+  try {
+    const csv = await ReportExporterService.generateMarketCsv();
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename="peso-argentino-monitor-mercado.csv"'
+    );
+    res.send(csv);
+  } catch (error: unknown) {
+    res.status(500).json({ success: false, error: getErrorMessage(error) });
+  }
+});
+
+v1Router.get('/reports/dossier-preview', async (_req: Request, res: Response) => {
+  try {
+    const data = await ReportExporterService.getDossierData();
+    res.json({ success: true, data });
+  } catch (error: unknown) {
+    res.status(500).json({ success: false, error: getErrorMessage(error) });
+  }
+});
+
 

@@ -8,6 +8,7 @@ import { BondDetailView } from '@features/bond-detail/presentation/BondDetailVie
 import { InstitutionalStatsView } from '@features/institutional-stats/presentation/InstitutionalStatsView';
 import { PoliticalAnalysisView } from '@features/political-analysis/presentation/PoliticalAnalysisView';
 import { NewsIntelligenceView } from '@features/news-intelligence/presentation/NewsIntelligenceView';
+import { FinancialToolsView } from '@features/financial-tools/presentation/FinancialToolsView';
 import { QuickCurrencyConverter } from '@core/ui/components/QuickCurrencyConverter';
 import { FinancialAiModal } from '@core/ui/components/FinancialAiModal';
 import { CommandPaletteModal } from '@core/ui/components/CommandPaletteModal';
@@ -83,6 +84,8 @@ export const App: React.FC = () => {
           navigateTo('political-analysis');
         } else if (e.key === '7') {
           navigateTo('news-intelligence');
+        } else if (e.key === '8') {
+          navigateTo('financial-tools');
         }
       }
     };
@@ -99,6 +102,7 @@ export const App: React.FC = () => {
     'institutional-stats': 'Estadísticas BCRA, Reservas & Carry Trade',
     'political-analysis': 'Análisis Político, Gobernabilidad & RIGI',
     'news-intelligence': 'Intelligence Feed & Noticias Financieras',
+    'financial-tools': 'Herramientas Financieras, Arbitraje & Dossier Ejecutivo',
   };
 
   return (
@@ -161,6 +165,10 @@ export const App: React.FC = () => {
 
         {activeFeature === 'news-intelligence' && (
           <NewsIntelligenceView activeSubItem={activeSubItem} />
+        )}
+
+        {activeFeature === 'financial-tools' && (
+          <FinancialToolsView activeSubItem={activeSubItem} />
         )}
       </ErrorBoundary>
 
