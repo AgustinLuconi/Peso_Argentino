@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { decimal, fixed } from '@core/utils/format';
 import { Card } from '@core/ui/components/Card';
 import { Badge } from '@core/ui/components/Badge';
 import { PageHeader } from '@core/ui/components/PageHeader';
@@ -6,11 +7,8 @@ import { StatBox } from '@core/ui/components/StatBox';
 import { Money } from '@core/domain/Money';
 import {
   TrendingUp,
-  Calculator,
-  ShieldCheck,
-  Award,
-  Clock,
-  CheckCircle2,
+    ShieldCheck,
+      CheckCircle2,
 } from 'lucide-react';
 
 export interface LecapItem {
@@ -316,15 +314,13 @@ export const LecapsCurveView: React.FC = () => {
     <div className="space-y-6 animate-page-enter">
       {/* Top Banner Institucional */}
       <PageHeader
-        title="Curva de Rendimientos de Lecaps & Boncaps (Tesoro Nacional)"
-        subtitle="Estructura Temporal de Tasas de Interés (ETTI) de Letras y Bonos Capitalizables en pesos. Análisis de pendiente de la curva, Tasa Efectiva Mensual (TEM), TNA, TEA y spreads de tasa real positiva contra el Relevamiento de Expectativas de Mercado (REM)."
-        badgeText="TASA FIJA EN PESOS"
-        badgeVariant="emerald"
+        title="Curva de Lecaps y Boncaps"
+        subtitle="Rendimiento de las letras y bonos en pesos a tasa fija del Tesoro, según su plazo."
         actions={
-          <div className="p-3 bg-surface-container-low dark:bg-[#131822] rounded-xl border border-surface-container-highest dark:border-[#1E2638] text-right shadow-xs">
-            <div className="text-[10px] font-sans text-outline dark:text-slate-400 uppercase font-semibold">TEM Promedio Curva</div>
-            <div className="text-lg sm:text-xl font-bold font-sans text-emerald-600 dark:text-emerald-400">3.88% m/m</div>
-            <div className="text-[10px] font-sans text-emerald-600 dark:text-emerald-400 font-semibold">Tasa Real: +5.4 p.p.</div>
+          <div className="lg:text-right">
+            <p className="label">Tasa mensual promedio</p>
+            <p className="num text-xl font-semibold">3,88%</p>
+            <p className="num text-xs text-muted">5,4 p.p. sobre la inflación esperada</p>
           </div>
         }
       />
@@ -332,61 +328,55 @@ export const LecapsCurveView: React.FC = () => {
       {/* Podio / Top Highlights Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatBox
-          icon={<Award size={22} />}
-          label="Mayor Tasa Mensual (TEM)"
+          label="Mayor tasa mensual (TEM)"
           primaryValue="T15D5"
-          secondaryValue="4.12% m/m"
-          footnote="Boncap Dic 25 · TEA 65.2%"
-          accent="emerald"
+          secondaryValue="4,12% m/m"
+          footnote="Boncap dic 25 · TEA 65,2%"
         />
 
         <StatBox
-          icon={<Clock size={22} />}
-          label="Liquidez Inmediata (Corto)"
+          label="Liquidez inmediata (corto)"
           primaryValue="S31E5"
           secondaryValue="15 días"
-          footnote="TEM 3.55% · Vto 31/01/2025"
-          accent="cyan"
+          footnote="TEM 3,55% · vto 31/01/2025"
         />
 
         <StatBox
-          icon={<ShieldCheck size={22} />}
-          label="Mayor Spread Real vs REM"
+          label="Mayor spread real vs REM"
           primaryValue="S15D5"
-          secondaryValue="+10.1 p.p."
-          footnote="Rend. Directo +48.2%"
-          accent="emerald"
+          secondaryValue="+10,1 p.p."
+          footnote="Rend. Directo +48,2%"
         />
       </div>
 
       {/* Main Yield Curve SVG Chart */}
-      <Card variant="default" accent="gold" className="space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-surface-container-highest pb-3">
+      <Card className="space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-line pb-3">
           <div>
-            <h2 className="font-h2 flex items-center gap-2">
-              <TrendingUp size={18} className="text-gold" />
-              Gráfico Dinámico de la Curva de Rendimientos
+            <h2 className="font-semibold flex items-center gap-2">
+              <TrendingUp size={18} className="text-brand" />
+              Rendimiento según el plazo
             </h2>
-            <p className="font-subtitle text-xs">
-              Estructura temporal: {metricLabels[metricType]}. Haz clic en cualquier punto para seleccionarla y simular.
+            <p className="text-muted text-xs">
+              Estructura temporal: {metricLabels[metricType]}. Tocá un punto para simularlo.
             </p>
           </div>
 
           {/* Metric Selector Tabs */}
-          <div className="flex items-center gap-1.5 bg-surface-container-low p-1 rounded-xl border border-surface-container-high shrink-0 overflow-x-auto">
+          <div className="flex items-center gap-1.5 bg-sunken p-1 rounded-xl border border-line shrink-0 overflow-x-auto">
             {[
-              { id: 'tem', label: 'TEM (Mensual %)' },
-              { id: 'tna', label: 'TNA (%)' },
-              { id: 'tea', label: 'TEA (%)' },
-              { id: 'directYield', label: 'Rend. Directo (%)' },
+              { id: 'tem', label: 'TEM' },
+              { id: 'tna', label: 'TNA' },
+              { id: 'tea', label: 'TEA' },
+              { id: 'directYield', label: 'Directo' },
             ].map((m) => (
               <button
                 key={m.id}
                 onClick={() => setMetricType(m.id as any)}
-                className={`px-3 py-1 text-xs font-sans font-bold rounded-lg transition-all ${
+                className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all ${
                   metricType === m.id
-                    ? 'bg-primary text-white shadow-sm scale-105'
-                    : 'text-on-surface hover:bg-surface-container'
+                    ? 'bg-brand text-on-brand'
+                    : 'text-ink hover:bg-sunken'
                 }`}
               >
                 {m.label}
@@ -396,15 +386,15 @@ export const LecapsCurveView: React.FC = () => {
         </div>
 
         {/* SVG Curve Canvas */}
-        <div className="relative overflow-x-auto bg-surface-container-lowest p-3 rounded-2xl border border-surface-container-highest">
+        <div className="relative overflow-x-auto bg-card p-3 rounded-2xl border border-line">
           <svg
             viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-            className="w-full h-64 sm:h-72 select-none overflow-visible"
+            className="min-w-[720px] w-full h-64 sm:h-72 select-none overflow-visible"
           >
             <defs>
               <linearGradient id="curveGradient" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#F5BA42" stopOpacity="0.35" />
-                <stop offset="100%" stopColor="#F5BA42" stopOpacity="0.0" />
+                <stop offset="0%" stopColor="rgb(var(--brand))" stopOpacity="0.35" />
+                <stop offset="100%" stopColor="rgb(var(--brand))" stopOpacity="0.0" />
               </linearGradient>
               <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
                 <feGaussianBlur stdDeviation="3" result="glow" />
@@ -423,7 +413,7 @@ export const LecapsCurveView: React.FC = () => {
                     y1={yVal}
                     x2={svgWidth - padRight}
                     y2={yVal}
-                    stroke="#E2E8F0"
+                    stroke="rgb(var(--line))"
                     strokeDasharray="4 4"
                     strokeWidth="1"
                   />
@@ -431,9 +421,9 @@ export const LecapsCurveView: React.FC = () => {
                     x={padLeft - 10}
                     y={yVal + 4}
                     textAnchor="end"
-                    className="text-[10px] font-sans fill-slate-400 font-semibold"
+                    className="text-[11px] fill-muted font-semibold"
                   >
-                    {labelVal.toFixed(1)}%
+                    {fixed(labelVal, 1)}%
                   </text>
                 </g>
               );
@@ -446,7 +436,7 @@ export const LecapsCurveView: React.FC = () => {
               y={padTop}
               width={((90 - minDays) / dayRange) * chartInnerWidth}
               height={chartInnerHeight}
-              fill="#3B82F6"
+              fill="rgb(var(--sol))"
               fillOpacity="0.03"
             />
             <rect
@@ -454,7 +444,7 @@ export const LecapsCurveView: React.FC = () => {
               y={padTop}
               width={((180 - 90) / dayRange) * chartInnerWidth}
               height={chartInnerHeight}
-              fill="#10B981"
+              fill="rgb(var(--brand))"
               fillOpacity="0.03"
             />
             <rect
@@ -462,7 +452,7 @@ export const LecapsCurveView: React.FC = () => {
               y={padTop}
               width={((maxDays - 180) / dayRange) * chartInnerWidth}
               height={chartInnerHeight}
-              fill="#F59E0B"
+              fill="rgb(var(--warn))"
               fillOpacity="0.03"
             />
 
@@ -473,7 +463,7 @@ export const LecapsCurveView: React.FC = () => {
             <path
               d={pathD}
               fill="none"
-              stroke="#D49B24"
+              stroke="rgb(var(--brand))"
               strokeWidth="3.5"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -497,9 +487,9 @@ export const LecapsCurveView: React.FC = () => {
                       cy={pt.y}
                       r="10"
                       fill="none"
-                      stroke="#F5BA42"
+                      stroke="rgb(var(--brand))"
                       strokeWidth="2.5"
-                      className="animate-ping opacity-75"
+                      className="opacity-40"
                     />
                   )}
 
@@ -508,10 +498,10 @@ export const LecapsCurveView: React.FC = () => {
                     cx={pt.x}
                     cy={pt.y}
                     r={isSelected ? '6.5' : '4.5'}
-                    fill={isSelected ? '#F5BA42' : '#0B192C'}
-                    stroke="#FFFFFF"
+                    fill={isSelected ? 'rgb(var(--brand))' : 'rgb(var(--ink))'}
+                    stroke="rgb(var(--card))"
                     strokeWidth="2"
-                    className="transition-all duration-200 group-hover:scale-125"
+                    className="transition-all duration-200"
                   />
 
                   {/* Top Value Tag */}
@@ -527,29 +517,29 @@ export const LecapsCurveView: React.FC = () => {
                       width="40"
                       height="15"
                       rx="4"
-                      fill={isSelected ? '#0B192C' : '#FFFFFF'}
-                      stroke={isSelected ? '#F5BA42' : '#CBD5E1'}
+                      fill={isSelected ? 'rgb(var(--ink))' : 'rgb(var(--card))'}
+                      stroke={isSelected ? 'rgb(var(--brand))' : 'rgb(var(--line))'}
                       strokeWidth="1"
                     />
                     <text
                       x="0"
                       y="-3"
                       textAnchor="middle"
-                      className={`text-[9px] font-sans font-bold ${
-                        isSelected ? 'fill-gold' : 'fill-primary'
+                      className={`text-[11px] font-semibold ${
+                        isSelected ? 'fill-card' : 'fill-ink'
                       }`}
                     >
-                      {pointVal.toFixed(2)}%
+                      {fixed(pointVal, 2)}%
                     </text>
                   </g>
 
-                  {/* Bottom Ticker & Days Label */}
+                  {/* Bottom Ticker y Days Label */}
                   <text
                     x={pt.x}
                     y={padTop + chartInnerHeight + 16}
                     textAnchor="middle"
-                    className={`text-[10px] font-sans font-bold ${
-                      isSelected ? 'fill-gold text-xs' : 'fill-primary group-hover:fill-gold'
+                    className={`text-[11px] font-semibold ${
+                      isSelected ? 'fill-brand text-xs' : 'fill-ink group-hover:fill-brand'
                     }`}
                   >
                     {pt.ticker}
@@ -558,7 +548,7 @@ export const LecapsCurveView: React.FC = () => {
                     x={pt.x}
                     y={padTop + chartInnerHeight + 28}
                     textAnchor="middle"
-                    className="text-[9px] font-sans fill-slate-400"
+                    className="text-[11px] fill-muted"
                   >
                     {pt.daysToMaturity}d
                   </text>
@@ -568,43 +558,40 @@ export const LecapsCurveView: React.FC = () => {
           </svg>
         </div>
 
-        {/* Curve Legend & Duration Tramo Guide */}
-        <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-sans pt-1 border-t border-surface-container-highest">
+        {/* Curve Legend y Duration Tramo Guide */}
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs pt-1 border-t border-line">
           <div className="flex items-center gap-4">
-            <span className="flex items-center gap-1.5 text-on-surface-variant">
-              <span className="w-3 h-3 rounded bg-blue-500/20 border border-blue-400 inline-block"></span>
-              <strong>Tramo Corto</strong> (&lt; 90 días)
+            <span className="flex items-center gap-1.5 text-muted">
+              <span className="w-3 h-3 rounded bg-brand/10 border border-brand/30 inline-block"></span>
+              <strong>Tramo corto</strong> (&lt; 90 días)
             </span>
-            <span className="flex items-center gap-1.5 text-on-surface-variant">
-              <span className="w-3 h-3 rounded bg-emerald-500/20 border border-emerald-400 inline-block"></span>
-              <strong>Tramo Medio</strong> (90 - 180 días)
+            <span className="flex items-center gap-1.5 text-muted">
+              <span className="w-3 h-3 rounded bg-brand/10 border border-brand inline-block"></span>
+              <strong>Tramo medio</strong> (90 - 180 días)
             </span>
-            <span className="flex items-center gap-1.5 text-on-surface-variant">
-              <span className="w-3 h-3 rounded bg-amber-500/20 border border-amber-400 inline-block"></span>
-              <strong>Tramo Largo</strong> (&gt; 180 días)
+            <span className="flex items-center gap-1.5 text-muted">
+              <span className="w-3 h-3 rounded bg-warn/10 border border-warn/30 inline-block"></span>
+              <strong>Tramo largo</strong> (&gt; 180 días)
             </span>
           </div>
 
-          <div className="flex items-center gap-2 text-primary font-semibold">
-            <CheckCircle2 size={14} className="text-bullish-green" />
-            <span>Pendiente Positiva: Mayor tasa por mayor plazo de permanencia</span>
+          <div className="flex items-center gap-2 text-ink font-semibold">
+            <CheckCircle2 size={14} className="text-up" />
+            <span>Pendiente positiva: mayor tasa por mayor plazo de permanencia</span>
           </div>
         </div>
       </Card>
 
-      {/* Simulator & Detailed Technical Breakdown Grid */}
+      {/* Simulator y Detailed Technical Breakdown Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Interactive Investment Simulator */}
-        <div className="lg:col-span-4 bg-white p-5 rounded-2xl border border-surface-container-highest shadow-tactile space-y-4">
-          <div className="flex items-center gap-2 border-b border-surface-container-highest pb-3">
-            <span className="p-1.5 bg-gold/15 text-gold rounded-lg">
-              <Calculator size={18} />
-            </span>
+        <div className="lg:col-span-4 bg-card p-5 rounded-2xl border border-line space-y-4">
+          <div className="flex items-center gap-2 border-b border-line pb-3">
             <div>
-              <h3 className="font-sans font-bold text-sm text-primary">
-                Simulador de Inversión en Lecap
+              <h3 className="font-semibold text-sm text-ink">
+                Simulador de inversión en Lecap
               </h3>
-              <p className="text-[11px] font-sans text-on-surface-variant">
+              <p className="text-xs text-muted">
                 Rendimiento exacto en pesos al vencimiento
               </p>
             </div>
@@ -612,25 +599,25 @@ export const LecapsCurveView: React.FC = () => {
 
           <div className="space-y-3.5">
             <div>
-              <label className="block text-xs font-sans font-semibold text-on-surface mb-1">
-                Letra / Ticker a Simular
+              <label className="block text-xs font-semibold text-ink mb-1">
+                Letra / ticker a simular
               </label>
               <select
                 value={selectedTicker}
                 onChange={(e) => setSelectedTicker(e.target.value)}
-                className="w-full p-2.5 bg-surface-container-low border border-surface-container-high rounded-xl text-xs font-sans font-bold text-primary focus:outline-none focus:border-gold"
+                className="w-full p-2.5 bg-sunken border border-line rounded-xl text-xs font-semibold text-ink focus:outline-none focus:border-brand"
               >
                 {ALL_LECAPS_DATA.map((l) => (
                   <option key={l.ticker} value={l.ticker}>
-                    {l.ticker} — {l.maturityDate} ({l.daysToMaturity}d) · TEM {l.tem}% · Rend. {l.directYield}%
+                    {l.ticker} — {l.maturityDate} ({l.daysToMaturity}d) · TEM {decimal(l.tem)}% · Rend. {decimal(l.directYield)}%
                   </option>
                 ))}
               </select>
             </div>
 
             <div>
-              <label className="block text-xs font-sans font-semibold text-on-surface mb-1">
-                Capital a Invertir en Pesos ($ ARS)
+              <label className="block text-xs font-semibold text-ink mb-1">
+                Capital a invertir en pesos ($ ARS)
               </label>
               <input
                 type="number"
@@ -638,59 +625,59 @@ export const LecapsCurveView: React.FC = () => {
                 min="1000"
                 value={investmentAmount}
                 onChange={(e) => setInvestmentAmount(Number(e.target.value) || 0)}
-                className="w-full p-2.5 bg-surface-container-low border border-surface-container-high rounded-xl text-sm font-sans font-bold text-primary focus:outline-none focus:border-gold"
+                className="w-full p-2.5 bg-sunken border border-line rounded-xl text-sm font-semibold text-ink focus:outline-none focus:border-brand"
               />
             </div>
 
             {/* Result Box */}
-            <div className="p-4 bg-surface-container-lowest border border-surface-container-highest rounded-xl space-y-2.5">
-              <div className="flex justify-between items-center text-xs font-sans">
-                <span className="text-on-surface-variant">Capital Inicial:</span>
-                <span className="font-sans font-bold text-primary">
+            <div className="p-4 bg-card border border-line rounded-xl space-y-2.5">
+              <div className="flex justify-between items-center text-xs">
+                <span className="text-muted">Capital inicial:</span>
+                <span className="font-semibold text-ink">
                   {Money.formatArs(investmentAmount)}
                 </span>
               </div>
 
-              <div className="flex justify-between items-center text-xs font-sans">
-                <span className="text-on-surface-variant">Rendimiento Directo ({selectedLecap.directYield}%):</span>
-                <span className="font-sans font-bold text-bullish-green">
+              <div className="flex justify-between items-center text-xs">
+                <span className="text-muted">Rendimiento directo ({decimal(selectedLecap.directYield)}%):</span>
+                <span className="font-semibold text-up">
                   +{Money.formatArs(totalReturnDirect)}
                 </span>
               </div>
 
-              <div className="flex justify-between items-center text-xs font-sans">
-                <span className="text-on-surface-variant">Ganancia Mensual Est. (TEM {selectedLecap.tem}%):</span>
-                <span className="font-sans font-semibold text-primary">
+              <div className="flex justify-between items-center text-xs">
+                <span className="text-muted">Ganancia mensual est. (TEM {decimal(selectedLecap.tem)}%):</span>
+                <span className="font-semibold text-ink">
                   ~{Money.formatArs(monthlyEstimatedReturn)} /mes
                 </span>
               </div>
 
-              <div className="pt-2 border-t border-surface-container flex justify-between items-center text-sm font-sans">
-                <span className="font-bold text-primary">Cobro Final al Vencimiento:</span>
-                <span className="font-sans font-black text-gold text-base">
+              <div className="pt-2 border-t border-line flex justify-between items-center text-sm">
+                <span className="font-semibold text-ink">Cobro final al vencimiento:</span>
+                <span className="font-semibold text-brand text-base">
                   {Money.formatArs(finalCapital)}
                 </span>
               </div>
             </div>
 
-            <div className="p-3 bg-amber-50/70 border border-amber-200/60 rounded-xl text-[11px] font-sans text-amber-900 flex items-start gap-2">
-              <ShieldCheck size={16} className="text-amber-600 shrink-0 mt-0.5" />
+            <div className="p-3 bg-warn/10 border border-warn/30 rounded-xl text-xs text-warn flex items-start gap-2">
+              <ShieldCheck size={16} className="text-warn shrink-0 mt-0.5" />
               <span>
-                Las Lecaps devengan intereses diariamente con capitalización mensual. A diferencia de un Plazo Fijo, tienen <strong>liquidez inmediata en BYMA en T+1 o T+0</strong>.
+                Las Lecaps devengan intereses diariamente con capitalización mensual. A diferencia de un plazo fijo, tienen <strong>liquidez inmediata en BYMA en T+1 o T+0</strong>.
               </span>
             </div>
           </div>
         </div>
 
-        {/* Selected Lecap Full Details & Comprehensive Table */}
-        <div className="lg:col-span-8 bg-white p-5 rounded-2xl border border-surface-container-highest shadow-tactile space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-surface-container-highest pb-3">
+        {/* Selected Lecap Full Details y Comprehensive Table */}
+        <div className="lg:col-span-8 bg-card p-5 rounded-2xl border border-line space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line pb-3">
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-sans font-bold text-base text-primary">
-                  Ficha Técnica de la Letra: {selectedLecap.ticker}
+                <h3 className="font-semibold text-base text-ink">
+                  Ficha técnica de la Letra: {selectedLecap.ticker}
                 </h3>
-                <Badge variant="navy" size="sm">
+                <Badge variant="neutral">
                   {selectedLecap.type}
                 </Badge>
                 <Badge
@@ -698,54 +685,53 @@ export const LecapsCurveView: React.FC = () => {
                     selectedLecap.tramo === 'CORTO'
                       ? 'outline'
                       : selectedLecap.tramo === 'MEDIO'
-                      ? 'bullish'
-                      : 'gold'
+                      ? 'up'
+                      : 'brand'
                   }
-                  size="sm"
                 >
                   Tramo {selectedLecap.tramo}
                 </Badge>
               </div>
-              <p className="text-xs font-sans text-on-surface-variant mt-0.5">
+              <p className="text-xs text-muted mt-0.5">
                 {selectedLecap.name} · Vencimiento oficial: <strong>{selectedLecap.maturityDate}</strong> ({selectedLecap.daysToMaturity} días restantes)
               </p>
             </div>
 
             <div className="flex items-center gap-2">
-              <Badge variant="bullish" size="sm">
-                Spread Real vs REM: +{selectedLecap.spreadInflation} p.p.
+              <Badge variant="up">
+                Spread real vs REM: +{decimal(selectedLecap.spreadInflation)} p.p.
               </Badge>
             </div>
           </div>
 
           {/* Quick Metrics Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-            <div className="p-3.5 bg-surface-container-low dark:bg-[#131822] rounded-xl border border-slate-200 dark:border-[#1E2638]">
-              <span className="text-xs font-sans text-slate-500 dark:text-slate-400 uppercase font-bold tracking-wider block">TEM Mensual</span>
-              <span className="text-2xl font-bold font-mono text-emerald-500 my-0.5 block">{selectedLecap.tem}%</span>
-              <span className="text-xs font-sans text-slate-400 block">Tasa efectiva/mes</span>
+            <div className="p-3.5 bg-sunken rounded-xl">
+              <span className="text-xs text-muted font-semibold block">TEM mensual</span>
+              <span className="text-2xl font-semibold num text-brand my-0.5 block">{decimal(selectedLecap.tem)}%</span>
+              <span className="text-xs text-muted block">Tasa efectiva/mes</span>
             </div>
 
-            <div className="p-3.5 bg-surface-container-low dark:bg-[#131822] rounded-xl border border-slate-200 dark:border-[#1E2638]">
-              <span className="text-xs font-sans text-slate-500 dark:text-slate-400 uppercase font-bold tracking-wider block">TNA Efectiva</span>
-              <span className="text-2xl font-bold font-mono text-slate-900 dark:text-white my-0.5 block">{selectedLecap.tna}%</span>
-              <span className="text-xs font-sans text-slate-400 block">Base 365 días</span>
+            <div className="p-3.5 bg-sunken rounded-xl">
+              <span className="text-xs text-muted font-semibold block">TNA efectiva</span>
+              <span className="text-2xl font-semibold num text-ink my-0.5 block">{decimal(selectedLecap.tna)}%</span>
+              <span className="text-xs text-muted block">Base 365 días</span>
             </div>
 
-            <div className="p-3.5 bg-surface-container-low dark:bg-[#131822] rounded-xl border border-slate-200 dark:border-[#1E2638]">
-              <span className="text-xs font-sans text-slate-500 dark:text-slate-400 uppercase font-bold tracking-wider block">TEA Compuesta</span>
-              <span className="text-2xl font-bold font-mono text-slate-900 dark:text-white my-0.5 block">{selectedLecap.tea}%</span>
-              <span className="text-xs font-sans text-slate-400 block">Con reinversión</span>
+            <div className="p-3.5 bg-sunken rounded-xl">
+              <span className="text-xs text-muted font-semibold block">TEA compuesta</span>
+              <span className="text-2xl font-semibold num text-ink my-0.5 block">{decimal(selectedLecap.tea)}%</span>
+              <span className="text-xs text-muted block">Con reinversión</span>
             </div>
 
-            <div className="p-3.5 bg-surface-container-low dark:bg-[#131822] rounded-xl border border-slate-200 dark:border-[#1E2638]">
-              <span className="text-xs font-sans text-slate-500 dark:text-slate-400 uppercase font-bold tracking-wider block">Rend. Directo</span>
-              <span className="text-2xl font-bold font-mono text-emerald-500 my-0.5 block">+{selectedLecap.directYield}%</span>
-              <span className="text-xs font-sans text-slate-400 block">Total al vencimiento</span>
+            <div className="p-3.5 bg-sunken rounded-xl">
+              <span className="text-xs text-muted font-semibold block">Rend. Directo</span>
+              <span className="text-2xl font-semibold num text-brand my-0.5 block">+{decimal(selectedLecap.directYield)}%</span>
+              <span className="text-xs text-muted block">Total al vencimiento</span>
             </div>
           </div>
 
-          {/* Filter & Search Bar for Full Table */}
+          {/* Filter y Search Bar for Full Table */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
             <div className="flex items-center gap-2">
               <input
@@ -753,12 +739,12 @@ export const LecapsCurveView: React.FC = () => {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Buscar Lecap o Boncap (ej: S31M5, Mayo, Boncap)..."
-                className="px-3.5 py-2 bg-surface-container-low dark:bg-[#131822] border border-surface-container-high dark:border-[#1E2638] rounded-xl text-sm font-sans focus:outline-none focus:border-emerald-500 w-72"
+                className="px-3.5 py-2 bg-sunken border border-line rounded-xl text-sm focus:outline-none focus:border-brand w-72"
               />
             </div>
 
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-xs font-sans font-bold uppercase text-slate-500 dark:text-slate-400 mr-1">Tramo:</span>
+              <span className="text-xs font-semibold text-muted mr-1">Tramo:</span>
               {[
                 { id: 'ALL', label: 'Todos' },
                 { id: 'CORTO', label: 'Corto (<90d)' },
@@ -768,10 +754,10 @@ export const LecapsCurveView: React.FC = () => {
                 <button
                   key={f.id}
                   onClick={() => setFilterTramo(f.id as any)}
-                  className={`px-3 py-1.5 text-xs font-sans font-bold rounded-xl transition-all ${
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition-all ${
                     filterTramo === f.id
-                      ? 'bg-emerald-500 text-white shadow-sm'
-                      : 'bg-surface-container-low dark:bg-[#131822] text-slate-700 dark:text-slate-300 hover:bg-surface-container border border-slate-200 dark:border-[#1E2638]'
+                      ? 'bg-brand text-on-brand'
+                      : 'bg-sunken text-ink hover:bg-sunken border border-line'
                   }`}
                 >
                   {f.label}
@@ -782,22 +768,22 @@ export const LecapsCurveView: React.FC = () => {
 
           {/* Full Table */}
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs sm:text-sm font-sans">
+            <table className="min-w-[700px] w-full text-left text-xs sm:text-sm">
               <thead>
-                <tr className="border-b border-surface-container-highest dark:border-[#1E2638] text-xs font-sans uppercase font-bold text-slate-500 dark:text-slate-400 tracking-wider">
-                  <th className="pb-3 font-bold">Ticker</th>
-                  <th className="pb-3 font-bold">Tipo</th>
-                  <th className="pb-3 font-bold">Vencimiento</th>
-                  <th className="pb-3 font-bold">Días</th>
-                  <th className="pb-3 font-bold">Precio Spot</th>
-                  <th className="pb-3 font-bold">TEM (%)</th>
-                  <th className="pb-3 font-bold">TNA (%)</th>
-                  <th className="pb-3 font-bold">TEA (%)</th>
-                  <th className="pb-3 font-bold">Rend. Total</th>
-                  <th className="pb-3 font-bold">Spread REM</th>
+                <tr className="border-b border-line text-xs font-semibold text-muted">
+                  <th className="pb-3 font-semibold">Ticker</th>
+                  <th className="pb-3 font-semibold">Tipo</th>
+                  <th className="pb-3 font-semibold">Vencimiento</th>
+                  <th className="pb-3 font-semibold">Días</th>
+                  <th className="pb-3 font-semibold">Precio spot</th>
+                  <th className="pb-3 font-semibold">TEM (%)</th>
+                  <th className="pb-3 font-semibold">TNA (%)</th>
+                  <th className="pb-3 font-semibold">TEA (%)</th>
+                  <th className="pb-3 font-semibold">Rend. Total</th>
+                  <th className="pb-3 font-semibold">Spread REM</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-surface-container-highest/60">
+              <tbody className="divide-y divide-line">
                 {filteredList.map((l) => {
                   const isSel = selectedTicker === l.ticker;
                   return (
@@ -806,27 +792,27 @@ export const LecapsCurveView: React.FC = () => {
                       onClick={() => setSelectedTicker(l.ticker)}
                       className={`cursor-pointer transition-colors ${
                         isSel
-                          ? 'bg-gold/15 font-bold shadow-inner'
-                          : 'hover:bg-surface-container-low'
+                          ? 'bg-brand/10 font-semibold'
+                          : 'hover:bg-sunken'
                       }`}
                     >
-                      <td className="py-2.5 font-bold text-primary flex items-center gap-1.5">
-                        <span className={`w-1.5 h-1.5 rounded-full ${isSel ? 'bg-gold' : 'bg-transparent'}`}></span>
+                      <td className="py-2.5 font-semibold text-ink flex items-center gap-1.5">
+                        <span className={`w-1.5 h-1.5 rounded-full ${isSel ? 'bg-brand' : 'bg-transparent'}`}></span>
                         {l.ticker}
                       </td>
                       <td className="py-2.5">
-                        <span className="text-[9px] font-sans px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant">
+                        <span className="text-[11px] px-1.5 py-0.5 rounded bg-sunken text-muted">
                           {l.type}
                         </span>
                       </td>
-                      <td className="py-2.5 font-sans text-on-surface-variant">{l.maturityDate}</td>
-                      <td className="py-2.5 font-sans text-outline">{l.daysToMaturity}d</td>
-                      <td className="py-2.5 font-sans text-primary">${l.lastPrice.toFixed(2)}</td>
-                      <td className="py-2.5 font-sans text-gold font-bold">{l.tem.toFixed(2)}%</td>
-                      <td className="py-2.5 font-sans text-primary">{l.tna.toFixed(1)}%</td>
-                      <td className="py-2.5 font-sans text-primary font-semibold">{l.tea.toFixed(1)}%</td>
-                      <td className="py-2.5 font-sans text-bullish-green font-bold">+{l.directYield.toFixed(2)}%</td>
-                      <td className="py-2.5 font-sans text-primary">+{l.spreadInflation.toFixed(1)} p.p.</td>
+                      <td className="py-2.5 text-muted">{l.maturityDate}</td>
+                      <td className="py-2.5 text-faint">{l.daysToMaturity}d</td>
+                      <td className="py-2.5 text-ink">${fixed(l.lastPrice, 2)}</td>
+                      <td className="py-2.5 text-brand font-semibold">{fixed(l.tem, 2)}%</td>
+                      <td className="py-2.5 text-ink">{fixed(l.tna, 1)}%</td>
+                      <td className="py-2.5 text-ink font-semibold">{fixed(l.tea, 1)}%</td>
+                      <td className="py-2.5 text-up font-semibold">+{fixed(l.directYield, 2)}%</td>
+                      <td className="py-2.5 text-ink">+{fixed(l.spreadInflation, 1)} p.p.</td>
                     </tr>
                   );
                 })}

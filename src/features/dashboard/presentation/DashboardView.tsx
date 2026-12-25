@@ -1,268 +1,133 @@
 import React, { useEffect, useState } from 'react';
-import { DollarQuotesCard } from './DollarQuotesCard';
-import { MacroKpiGrid } from './MacroKpiGrid';
-import { BreachHistoryChart } from './BreachHistoryChart';
-import { BrechaGaugeCard } from '@core/ui/components/BrechaGaugeCard';
-import { ExecutiveSummaryCard } from './ExecutiveSummaryCard';
-import { GetDashboardMetricsUseCase } from '../application/GetDashboardMetricsUseCase';
-import { DolarApiQuoteRepository } from '../infrastructure/DolarApiQuoteRepository';
-import { DashboardMetricsDto } from '../application/DashboardRepositoryPort';
-import { MarketQuote } from '../domain/MarketQuote';
-import { Modal } from '@core/ui/components/Modal';
-import { TrendIndicator } from '@core/ui/components/TrendIndicator';
-import { Button } from '@core/ui/components/Button';
-import { PageHeader } from '@core/ui/components/PageHeader';
-import { smartCache } from '@core/infrastructure/SmartCacheAdapter';
-import { RefreshCw, CheckCircle2, ArrowRightLeft, FileSpreadsheet } from 'lucide-react';
+import { ArrowRightLeft, FileDown } from 'lucide-react';
 import { useApp } from '@app/providers/AppContext';
+import { AnimatedNumber } from '@core/ui/components/AnimatedNumber';
+import { Badge, BadgeVariant } from '@core/ui/components/Badge';
+import { Button } from '@core/ui/components/Button';
+import { Loader } from '@core/ui/components/Loader';
+import { PageHeader } from '@core/ui/components/PageHeader';
+import { GetDashboardMetricsUseCase } from '../application/GetDashboardMetricsUseCase';
+import { DashboardMetricsDto } from '../application/DashboardRepositoryPort';
+import { DolarApiQuoteRepository } from '../infrastructure/DolarApiQuoteRepository';
+import { DollarLadder } from './DollarLadder';
+import { MacroPanel } from './MacroPanel';
+import { BreachHistoryChart } from './BreachHistoryChart';
+import { ExecutiveSummaryCard } from './ExecutiveSummaryCard';
 
-export const DashboardView: React.FC<{
-  onNavigateToBondDetail?: () => void;
-  onNavigateToMarkets?: () => void;
-  activeSubItem?: string | null;
-}> = ({ onNavigateToBondDetail, onNavigateToMarkets, activeSubItem }) => {
+const REFRESH_EVERY_MS = 30_000;
+const useCase = new GetDashboardMetricsUseCase(new DolarApiQuoteRepository());
+
+const SECTION_IDS: Readonly<Record<string, string>> = {
+  quotes: 'quotes-section',
+  macro: 'macro-section',
+  breach: 'breach-section',
+};
+
+const getBreachState = (gap: number): { label: string; variant: BadgeVariant } => {
+  if (gap < 20) return { label: 'Brecha comprimida', variant: 'up' };
+  if (gap <= 45) return { label: 'Brecha moderada', variant: 'warn' };
+  return { label: 'Tensión cambiaria', variant: 'down' };
+};
+
+const oneDecimal = (n: number) => n.toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+export const DashboardView: React.FC<{ activeSubItem?: string | null }> = ({ activeSubItem }) => {
   const { navigateTo } = useApp();
   const [data, setData] = useState<DashboardMetricsDto | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [selectedQuote, setSelectedQuote] = useState<MarketQuote | null>(null);
-  const [lastRefreshedAt, setLastRefreshedAt] = useState<string>('');
+  const [updatedAt, setUpdatedAt] = useState('');
 
   useEffect(() => {
-    if (activeSubItem) {
-      if (activeSubItem === 'quotes') {
-        document.getElementById('quotes-section')?.scrollIntoView({ behavior: 'smooth' });
-      } else if (activeSubItem === 'macro') {
-        document.getElementById('macro-section')?.scrollIntoView({ behavior: 'smooth' });
-      } else if (activeSubItem === 'breach') {
-        document.getElementById('breach-section')?.scrollIntoView({ behavior: 'smooth' });
-      }
-    }
-  }, [activeSubItem]);
-
-  const repo = new DolarApiQuoteRepository();
-  const useCase = new GetDashboardMetricsUseCase(repo);
-
-  const fetchMetrics = async (forceRefresh: boolean = false, isBackground: boolean = false) => {
-    if (forceRefresh) {
-      setRefreshing(true);
-      smartCache.invalidate('dolar_api_dashboard_metrics');
-    } else if (!isBackground && !data) {
-      setLoading(true);
-    }
-
-    try {
-      const result = await useCase.execute();
-      if (result) {
+    let alive = true;
+    const load = async () => {
+      try {
+        const result = await useCase.execute();
+        if (!alive || !result) return;
         setData(result);
-        setLastRefreshedAt(
-          new Date().toLocaleTimeString('es-AR', {
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit',
-          })
-        );
+        setUpdatedAt(new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }));
+      } catch (err) {
+        console.error('[DashboardView] Error fetching metrics:', err);
       }
-    } catch (err) {
-      console.error('[DashboardView] Error fetching metrics:', err);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchMetrics(false, false);
-
-    // Auto-refresh dollar quotes every 30 seconds in background without unmounting UI
-    const interval = setInterval(() => {
-      fetchMetrics(false, true);
-    }, 30000);
-
-    return () => clearInterval(interval);
+    };
+    load();
+    const id = setInterval(load, REFRESH_EVERY_MS);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
   }, []);
 
-  if (loading || !data) {
-    return (
-      <div className="flex items-center justify-center py-24">
-        <div className="flex flex-col items-center gap-3">
-          <RefreshCw className="animate-spin text-primary" size={28} />
-          <span className="font-eyebrow">
-            Sincronizando cotizaciones con DolarApi y BCRA...
-          </span>
-        </div>
-      </div>
-    );
-  }
+  const isReady = data !== null;
+  useEffect(() => {
+    if (isReady && activeSubItem) document.getElementById(SECTION_IDS[activeSubItem])?.scrollIntoView();
+  }, [activeSubItem, isReady]);
 
-  const cacheStats = smartCache.getStats();
+  if (!data) return <Loader label="Buscando las cotizaciones" />;
 
-  const oficialQuote = data.quotes.find((q) => q.type === 'oficial' || q.type === 'mayorista');
-  const cclQuote = data.quotes.find((q) => q.type === 'ccl');
-  const blueQuote = data.quotes.find((q) => q.type === 'blue');
+  const official = data.quotes.find((q) => q.type === 'oficial' || q.type === 'mayorista')?.sellPrice;
+  const ccl = data.quotes.find((q) => q.type === 'ccl')?.sellPrice;
+  const gap = official && ccl ? (ccl.amount / official.amount - 1) * 100 : null;
+  const state = gap !== null ? getBreachState(gap) : null;
 
   return (
-    <div className="space-y-5 sm:space-y-6 animate-page-enter">
-      {/* Top Banner / Hero Info */}
+    <div className="space-y-6 sm:space-y-8 animate-page-enter">
       <PageHeader
-        title="Monitor Macroeconómico de la República Argentina"
-        subtitle="Indicadores monetarios oficiales, cotizaciones en tiempo real del mercado cambiario (DolarApi), reservas internacionales del BCRA y brecha cambiaria."
+        title={
+          gap !== null ? (
+            <>
+              La brecha está en <AnimatedNumber value={gap} format={(n) => `${oneDecimal(n)}%`} />
+            </>
+          ) : (
+            'Dólar hoy'
+          )
+        }
+        subtitle={
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            {state && <Badge variant={state.variant}>{state.label}</Badge>}
+            {official && ccl && (
+              <span className="num">
+                El contado con liqui vale {ccl.format()} y el oficial, {official.format()}.
+              </span>
+            )}
+            {updatedAt && <span className="num text-[13px] text-faint">Actualizado a las {updatedAt}</span>}
+          </span>
+        }
         actions={
           <>
             <Button
               variant="outline"
               size="sm"
-              onClick={() => fetchMetrics(true)}
-              icon={<RefreshCw size={14} className={refreshing ? 'animate-spin text-primary' : ''} />}
-            >
-              {refreshing ? 'Actualizando...' : 'Refrescar Datos'}
-            </Button>
-
-            <Button
-              variant="outline"
-              size="sm"
+              icon={<ArrowRightLeft size={15} />}
               onClick={() => navigateTo('financial-tools', 'arbitrage')}
-              icon={<ArrowRightLeft size={14} className="text-gold" />}
             >
-              Arbitraje & Brechas
+              Calcular arbitraje
             </Button>
-
-            <Button
-              variant="gold"
-              size="sm"
-              onClick={() => navigateTo('financial-tools', 'dossier')}
-              icon={<FileSpreadsheet size={14} />}
-            >
-              Exportar Dossier
+            <Button size="sm" icon={<FileDown size={15} />} onClick={() => navigateTo('financial-tools', 'dossier')}>
+              Exportar informe
             </Button>
-
-            {onNavigateToMarkets && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={onNavigateToMarkets}
-              >
-                Ver Mercados BYMA
-              </Button>
-            )}
-
-            {onNavigateToBondDetail && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={onNavigateToBondDetail}
-              >
-                Calcular AL30 / TIR
-              </Button>
-            )}
           </>
         }
       />
 
-      {/* Primary Dollar Quotes Section */}
-      <div id="quotes-section">
-        <DollarQuotesCard
-          quotes={data.quotes}
-          onSelectQuote={(quote) => setSelectedQuote(quote)}
-        />
-      </div>
+      <section id="quotes-section" aria-label="Cotizaciones del dólar">
+        <DollarLadder quotes={data.quotes} />
+      </section>
 
-      {/* Main Macro KPIs Grid */}
-      <div id="macro-section" className="space-y-2.5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-          <h2 className="font-h2">
-            Variables Monetarias & Deuda Soberana
-          </h2>
-          <div className="flex items-center gap-3 text-xs font-sans text-outline">
-            <span className="flex items-center gap-1 text-bullish-green font-medium">
-              <CheckCircle2 size={13} />
-              Caché Activo ({cacheStats.hitRatio.toFixed(0)}% Hits)
-            </span>
-            <span className="font-mono-tabular font-normal">
-              Actualizado: {lastRefreshedAt || data.lastUpdated}
-            </span>
+      <section id="macro-section" aria-labelledby="macro-title">
+        <h2 id="macro-title" className="mb-3">
+          La economía en cinco datos
+        </h2>
+        {/* La brecha ya encabeza la página */}
+        <MacroPanel kpis={data.kpis.filter((k) => k.id !== 'brecha-promedio')} />
+      </section>
+
+      <section id="breach-section" className="grid gap-4 sm:gap-6 xl:grid-cols-3">
+        {official && ccl && (
+          <div className="xl:col-span-2 min-w-0">
+            <BreachHistoryChart current={{ official: official.amount, ccl: ccl.amount }} />
           </div>
-        </div>
-        <MacroKpiGrid kpis={data.kpis} />
-      </div>
-
-      {/* Breach Gauge, History Chart & Executive Pillars Grid */}
-      <div id="breach-section" className="space-y-4">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6">
-          <div className="lg:col-span-4 3xl:col-span-4">
-            <BrechaGaugeCard
-              officialPrice={oficialQuote?.sellPrice.amount ?? 1080}
-              cclPrice={cclQuote?.sellPrice.amount ?? 1350}
-              bluePrice={blueQuote?.sellPrice.amount ?? 1380}
-            />
-          </div>
-          <div className="lg:col-span-8 3xl:col-span-8">
-            <BreachHistoryChart timeSeries={data.breachHistory} />
-          </div>
-        </div>
-
-        <div className="w-full">
-          <ExecutiveSummaryCard />
-        </div>
-      </div>
-
-      {/* Modal for Dollar Quote Details */}
-      {selectedQuote && (
-        <Modal
-          isOpen={!!selectedQuote}
-          onClose={() => setSelectedQuote(null)}
-          title={`Detalle Técnico: ${selectedQuote.name}`}
-          subtitle="Información institucional y operativa del tipo de cambio"
-        >
-          <div className="space-y-4 font-sans text-xs">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="p-3.5 bg-surface-container-low dark:bg-[#0c1730] border border-surface-container dark:border-[#1a2744] rounded-2xl">
-                <span className="font-eyebrow block mb-1">Precio Compra</span>
-                <span className="text-xl font-mono-tabular font-bold text-primary">
-                  {selectedQuote.buyPrice.format()}
-                </span>
-              </div>
-              <div className="p-3.5 bg-surface-container-low dark:bg-[#0c1730] border border-surface-container dark:border-[#1a2744] rounded-2xl">
-                <span className="font-eyebrow block mb-1">Precio Venta</span>
-                <span className="text-xl font-mono-tabular font-bold text-primary">
-                  {selectedQuote.sellPrice.format()}
-                </span>
-              </div>
-            </div>
-
-            <div className="p-4 bg-white dark:bg-[#081124] border border-surface-container-highest dark:border-[#1a2744] rounded-2xl space-y-2.5 shadow-soft">
-              <div className="flex justify-between items-center text-xs">
-                <span className="text-on-surface-variant font-medium">Variación 24hs:</span>
-                <TrendIndicator value={selectedQuote.variation24h.value} size="md" />
-              </div>
-              <div className="flex justify-between items-center text-xs">
-                <span className="text-on-surface-variant font-medium">Spread de Cotización:</span>
-                <span className="font-mono-tabular">
-                  {selectedQuote.spread.format()} ({selectedQuote.spreadPercent.format()})
-                </span>
-              </div>
-              <div className="flex justify-between items-center text-xs">
-                <span className="text-on-surface-variant font-medium">Mercado / Liquidador:</span>
-                <span className="font-semibold text-primary">
-                  {selectedQuote.type === 'oficial' || selectedQuote.type === 'mayorista'
-                    ? 'Banco Central de la Rep. Arg. (MULC)'
-                    : selectedQuote.type === 'mep' || selectedQuote.type === 'ccl'
-                    ? 'Bolsas y Mercados Argentinos (BYMA)'
-                    : selectedQuote.type === 'cripto'
-                    ? 'P2P / Exchanges Cripto (USDT)'
-                    : 'Mercado Informal Libre'}
-                </span>
-              </div>
-            </div>
-
-            <div className="flex justify-end pt-2">
-              <Button variant="primary" size="sm" onClick={() => setSelectedQuote(null)}>
-                Cerrar Ficha
-              </Button>
-            </div>
-          </div>
-        </Modal>
-      )}
+        )}
+        <ExecutiveSummaryCard />
+      </section>
     </div>
   );
 };

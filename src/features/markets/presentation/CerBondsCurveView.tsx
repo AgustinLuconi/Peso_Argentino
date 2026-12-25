@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { decimal, fixed } from '@core/utils/format';
 import { Card } from '@core/ui/components/Card';
 import { Badge } from '@core/ui/components/Badge';
 import { PageHeader } from '@core/ui/components/PageHeader';
@@ -146,47 +147,45 @@ export const CerBondsCurveView: React.FC = () => {
     <div className="space-y-6 animate-page-enter">
       {/* Header Banner */}
       <PageHeader
-        title="Curva de Bonos en Pesos & Rendimiento Real CER"
-        subtitle="Estructura de Tasa Real positiva por encima de la variación del IPC/CER. Monitoreo de TIR Real en pesos, paridades de mercado y protección del poder adquisitivo contra la inflación."
-        badgeText="COBERTURA INFLACIONARIA"
-        badgeVariant="emerald"
+        title="Bonos en pesos y CER"
+        subtitle="Rendimiento real por encima de la inflación, según el plazo."
         actions={
-          <div className="p-3 bg-surface-container-low dark:bg-[#131822] rounded-xl border border-surface-container-highest dark:border-[#1E2638] text-right shadow-xs">
-            <div className="text-[10px] font-sans text-outline dark:text-slate-400 uppercase font-semibold">Tasa Real Promedio</div>
-            <div className="text-lg sm:text-xl font-bold font-sans text-emerald-600 dark:text-emerald-400">CER + 8.9%</div>
-            <div className="text-[10px] font-sans text-outline dark:text-slate-400">Protección del 100% de IPC</div>
+          <div className="lg:text-right">
+            <p className="label">Tasa real promedio</p>
+            <p className="num text-xl font-semibold">CER + 8,9%</p>
+            <p className="num text-xs text-muted">Ajusta por el IPC</p>
           </div>
         }
       />
 
       {/* SVG Real Yield Curve Chart */}
-      <Card variant="default" accent="gold" className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-surface-container-highest pb-3">
+      <Card className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-line pb-3">
           <div>
-            <h3 className="font-h2 flex items-center gap-2">
-              <TrendingUp size={18} className="text-emerald-500" />
-              Curva de Tasa Real (TIR % sobre Inflación vs Vencimiento)
+            <h3 className="font-semibold flex items-center gap-2">
+              <TrendingUp size={18} className="text-brand" />
+              Curva de tasa real (TIR % sobre inflación vs vencimiento)
             </h3>
-            <p className="font-subtitle text-xs">
-              Rendimiento neto real asegurado sobre el Coeficiente de Estabilización de Referencia (CER)
+            <p className="text-muted text-xs">
+              Rendimiento neto real asegurado sobre el coeficiente de estabilización de referencia (CER)
             </p>
           </div>
 
-          <div className="flex items-center gap-2 text-xs font-sans text-emerald-600 font-bold">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
-            Curva CER Real Positiva
+          <div className="flex items-center gap-2 text-xs text-brand font-semibold">
+            <span className="w-2.5 h-2.5 rounded-full bg-brand inline-block"></span>
+            Curva CER real positiva
           </div>
         </div>
 
-        <div className="relative overflow-x-auto bg-surface-container-lowest p-3 rounded-2xl border border-surface-container-highest">
+        <div className="relative overflow-x-auto bg-card p-3 rounded-2xl border border-line">
           <svg
             viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-            className="w-full h-60 sm:h-64 select-none overflow-visible"
+            className="min-w-[720px] w-full h-60 sm:h-64 select-none overflow-visible"
           >
             <defs>
               <linearGradient id="cerGradient" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#10B981" stopOpacity="0.3" />
-                <stop offset="100%" stopColor="#10B981" stopOpacity="0.0" />
+                <stop offset="0%" stopColor="rgb(var(--brand))" stopOpacity="0.3" />
+                <stop offset="100%" stopColor="rgb(var(--brand))" stopOpacity="0.0" />
               </linearGradient>
             </defs>
 
@@ -200,7 +199,7 @@ export const CerBondsCurveView: React.FC = () => {
                     y1={yVal}
                     x2={svgWidth - padRight}
                     y2={yVal}
-                    stroke="#E2E8F0"
+                    stroke="rgb(var(--line))"
                     strokeDasharray="4 4"
                     strokeWidth="1"
                   />
@@ -208,9 +207,9 @@ export const CerBondsCurveView: React.FC = () => {
                     x={padLeft - 10}
                     y={yVal + 4}
                     textAnchor="end"
-                    className="text-[10px] font-sans fill-slate-400 font-semibold"
+                    className="text-[11px] fill-muted font-semibold"
                   >
-                    CER+{val}%
+                    CER+{decimal(val)}%
                   </text>
                 </g>
               );
@@ -226,14 +225,14 @@ export const CerBondsCurveView: React.FC = () => {
                     y1={padTop}
                     x2={xVal}
                     y2={padTop + chartInnerHeight}
-                    stroke="#F1F5F9"
+                    stroke="rgb(var(--line))"
                     strokeWidth="1"
                   />
                   <text
                     x={xVal}
                     y={padTop + chartInnerHeight + 20}
                     textAnchor="middle"
-                    className="text-[10px] font-sans fill-slate-400 font-bold"
+                    className="text-[11px] fill-muted font-semibold"
                   >
                     {yr}
                   </text>
@@ -248,7 +247,7 @@ export const CerBondsCurveView: React.FC = () => {
             <path
               d={pathD}
               fill="none"
-              stroke="#10B981"
+              stroke="rgb(var(--brand))"
               strokeWidth="3.5"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -267,20 +266,20 @@ export const CerBondsCurveView: React.FC = () => {
                     cx={pt.x}
                     cy={pt.y}
                     r={isSelected ? '6.5' : '4.5'}
-                    fill={isSelected ? '#10B981' : '#047857'}
-                    stroke="#FFFFFF"
+                    fill={isSelected ? 'rgb(var(--brand))' : 'rgb(var(--up))'}
+                    stroke="rgb(var(--card))"
                     strokeWidth="2"
-                    className="transition-transform group-hover:scale-125"
+                    className="transition-transform"
                   />
                   <text
                     x={pt.x}
                     y={pt.y - 10}
                     textAnchor="middle"
-                    className={`text-[9px] font-sans font-bold ${
-                      isSelected ? 'fill-emerald-600 font-black text-xs' : 'fill-primary'
+                    className={`text-[11px] font-semibold ${
+                      isSelected ? 'fill-brand font-semibold text-xs' : 'fill-ink'
                     }`}
                   >
-                    {pt.ticker}: +{pt.realYield}%
+                    {pt.ticker}: +{decimal(pt.realYield)}%
                   </text>
                 </g>
               );
@@ -289,75 +288,75 @@ export const CerBondsCurveView: React.FC = () => {
         </div>
       </Card>
 
-      {/* Selected CER Bond Sheet & Full Table */}
+      {/* Selected CER Bond Sheet y Full Table */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-1 bg-white p-5 rounded-2xl border border-surface-container-highest shadow-tactile space-y-4">
-          <div className="flex items-center justify-between border-b border-surface-container-highest pb-3">
+        <div className="lg:col-span-1 bg-card p-5 rounded-2xl border border-line space-y-4">
+          <div className="flex items-center justify-between border-b border-line pb-3">
             <div>
               <div className="flex items-center gap-2">
-                <h4 className="font-sans font-bold text-base text-primary">
+                <h4 className="font-semibold text-base text-ink">
                   {selectedBond.ticker}
                 </h4>
-                <Badge variant="bullish" size="sm">
-                  CER + {selectedBond.realYield}%
+                <Badge variant="up">
+                  CER + {decimal(selectedBond.realYield)}%
                 </Badge>
               </div>
-              <p className="text-xs font-sans text-on-surface-variant truncate">
+              <p className="text-xs text-muted truncate">
                 {selectedBond.name}
               </p>
             </div>
           </div>
 
           <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-2 text-xs font-sans">
-              <div className="p-2.5 bg-surface-container-low rounded-xl">
-                <span className="text-[10px] font-sans text-outline block">Tasa Real Neta</span>
-                <span className="text-base font-bold font-sans text-emerald-600">+{selectedBond.realYield}%</span>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="p-2.5 bg-sunken rounded-xl">
+                <span className="text-[11px] text-faint block">Tasa real neta</span>
+                <span className="text-base font-semibold text-brand">+{decimal(selectedBond.realYield)}%</span>
               </div>
-              <div className="p-2.5 bg-surface-container-low rounded-xl">
-                <span className="text-[10px] font-sans text-outline block">Paridad</span>
-                <span className="text-base font-bold font-sans text-primary">{selectedBond.parity}%</span>
+              <div className="p-2.5 bg-sunken rounded-xl">
+                <span className="text-[11px] text-faint block">Paridad</span>
+                <span className="text-base font-semibold text-ink">{decimal(selectedBond.parity)}%</span>
               </div>
-              <div className="p-2.5 bg-surface-container-low rounded-xl">
-                <span className="text-[10px] font-sans text-outline block">Vencimiento</span>
-                <span className="text-xs font-bold font-sans text-primary">{selectedBond.maturityDate}</span>
+              <div className="p-2.5 bg-sunken rounded-xl">
+                <span className="text-[11px] text-faint block">Vencimiento</span>
+                <span className="text-xs font-semibold text-ink">{selectedBond.maturityDate}</span>
               </div>
-              <div className="p-2.5 bg-surface-container-low rounded-xl">
-                <span className="text-[10px] font-sans text-outline block">Duración</span>
-                <span className="text-base font-bold font-sans text-primary">{selectedBond.modifiedDuration} años</span>
+              <div className="p-2.5 bg-sunken rounded-xl">
+                <span className="text-[11px] text-faint block">Duración</span>
+                <span className="text-base font-semibold text-ink">{selectedBond.modifiedDuration} años</span>
               </div>
             </div>
 
-            <div className="p-3 bg-emerald-50/70 border border-emerald-200/60 rounded-xl text-[11px] font-sans text-emerald-950 flex items-start gap-2">
-              <ShieldCheck size={16} className="text-emerald-600 shrink-0 mt-0.5" />
+            <div className="p-3 bg-brand/10 border border-brand/30 rounded-xl text-xs text-brand flex items-start gap-2">
+              <ShieldCheck size={16} className="text-brand shrink-0 mt-0.5" />
               <span>
-                Este título ajusta su capital diariamente por el coeficiente CER (INDEC). Garantiza cobertura total de inflación más una tasa adicional de <strong>+{selectedBond.realYield}% anual</strong>.
+                Este título ajusta su capital diariamente por el coeficiente CER (INDEC). Garantiza cobertura total de inflación más una tasa adicional de <strong>+{decimal(selectedBond.realYield)}% anual</strong>.
               </span>
             </div>
           </div>
         </div>
 
         {/* Full Table */}
-        <div className="lg:col-span-2 bg-white p-5 rounded-2xl border border-surface-container-highest shadow-tactile space-y-3">
-          <div className="border-b border-surface-container-highest pb-3">
-            <h4 className="font-sans font-bold text-sm text-primary">
-              Cuadro Integral de Títulos Ajustables por CER
+        <div className="lg:col-span-2 bg-card p-5 rounded-2xl border border-line space-y-3">
+          <div className="border-b border-line pb-3">
+            <h4 className="font-semibold text-sm text-ink">
+              Cuadro integral de títulos ajustables por CER
             </h4>
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs font-sans">
+            <table className="min-w-[700px] w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-surface-container-highest text-[10px] font-sans uppercase text-outline">
+                <tr className="border-b border-line text-[11px] text-faint">
                   <th className="pb-2">Ticker</th>
                   <th className="pb-2">Tipo</th>
                   <th className="pb-2">Vencimiento</th>
-                  <th className="pb-2">TIR Real (%)</th>
+                  <th className="pb-2">TIR real (%)</th>
                   <th className="pb-2">Paridad (%)</th>
                   <th className="pb-2">Duración</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-surface-container-highest/60">
+              <tbody className="divide-y divide-line">
                 {CER_BONDS_DATA.map((b) => {
                   const isSel = selectedTicker === b.ticker;
                   return (
@@ -365,19 +364,19 @@ export const CerBondsCurveView: React.FC = () => {
                       key={b.ticker}
                       onClick={() => setSelectedTicker(b.ticker)}
                       className={`cursor-pointer transition-colors ${
-                        isSel ? 'bg-emerald-50/70 font-bold' : 'hover:bg-surface-container-low'
+                        isSel ? 'bg-brand/10 font-semibold' : 'hover:bg-sunken'
                       }`}
                     >
-                      <td className="py-2.5 font-bold text-primary">{b.ticker}</td>
+                      <td className="py-2.5 font-semibold text-ink">{b.ticker}</td>
                       <td className="py-2.5">
-                        <Badge variant="navy" size="sm">
+                        <Badge variant="neutral">
                           {b.type}
                         </Badge>
                       </td>
-                      <td className="py-2.5 font-sans text-on-surface-variant">{b.maturityDate}</td>
-                      <td className="py-2.5 font-sans text-emerald-600 font-bold">CER + {b.realYield.toFixed(2)}%</td>
-                      <td className="py-2.5 font-sans text-primary">{b.parity.toFixed(1)}%</td>
-                      <td className="py-2.5 font-sans text-outline">{b.modifiedDuration} años</td>
+                      <td className="py-2.5 text-muted">{b.maturityDate}</td>
+                      <td className="py-2.5 text-brand font-semibold">CER + {fixed(b.realYield, 2)}%</td>
+                      <td className="py-2.5 text-ink">{fixed(b.parity, 1)}%</td>
+                      <td className="py-2.5 text-faint">{b.modifiedDuration} años</td>
                     </tr>
                   );
                 })}

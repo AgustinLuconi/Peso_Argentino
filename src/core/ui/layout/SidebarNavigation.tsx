@@ -1,19 +1,17 @@
-import React, { useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  LayoutDashboard,
-  TrendingUp,
-  Landmark,
-  Scale,
-  Newspaper,
+  Banknote,
   Calculator,
-  ChevronDown,
-  Shield,
+  CandlestickChart,
+  Landmark,
+  Newspaper,
+  Receipt,
+  Scale,
+  TrendingUp,
   X,
-  CircleDot,
-  Layers,
-  ArrowRightLeft,
 } from 'lucide-react';
 import { clsx } from 'clsx';
+import { ConnectionStatus } from '../components/ConnectionStatus';
 
 export type NavigationFeatureId =
   | 'dashboard'
@@ -33,19 +31,115 @@ export interface SidebarNavigationProps {
   onClose: () => void;
 }
 
-interface SubItem {
-  id: string;
-  label: string;
+interface NavItem {
+  readonly id: NavigationFeatureId;
+  readonly label: string;
+  readonly icon: React.ReactNode;
+  /** Los id deben coincidir con los que cada vista entiende en `activeSubItem`. */
+  readonly sections: readonly { readonly id: string; readonly label: string }[];
 }
 
-interface NavItem {
-  id: NavigationFeatureId;
-  label: string;
-  sublabel: string;
-  icon: React.ReactNode;
-  badge?: string;
-  subItems?: SubItem[];
+interface NavGroup {
+  readonly title: string;
+  readonly items: readonly NavItem[];
 }
+
+const NAV_GROUPS: readonly NavGroup[] = [
+  {
+    title: 'Mercado',
+    items: [
+      {
+        id: 'dashboard',
+        label: 'Dólar y brecha',
+        icon: <Banknote size={18} />,
+        sections: [
+          { id: 'quotes', label: 'Cotizaciones' },
+          { id: 'macro', label: 'Indicadores macro' },
+          { id: 'breach', label: 'Historia de la brecha' },
+        ],
+      },
+      {
+        id: 'markets',
+        label: 'Acciones y bonos',
+        icon: <CandlestickChart size={18} />,
+        sections: [
+          { id: 'panel-lider', label: 'Panel líder' },
+          { id: 'panel-general', label: 'Panel general' },
+          { id: 'cedears', label: 'CEDEARs' },
+          { id: 'adrs', label: 'ADRs en Nueva York' },
+          { id: 'bonos-usd', label: 'Bonos en dólares' },
+          { id: 'bonos-pesos', label: 'Bonos en pesos y CER' },
+          { id: 'commodities', label: 'Commodities' },
+        ],
+      },
+      { id: 'lecaps-curve', label: 'Lecaps y Boncaps', icon: <TrendingUp size={18} />, sections: [] },
+      {
+        id: 'bond-detail',
+        label: 'Bonos AL30 y GD30',
+        icon: <Receipt size={18} />,
+        sections: [
+          { id: 'calc', label: 'Calculadora de TIR' },
+          { id: 'waterfall', label: 'Paridad y canje' },
+          { id: 'schedule', label: 'Cronograma de pagos' },
+        ],
+      },
+    ],
+  },
+  {
+    title: 'Economía y política',
+    items: [
+      {
+        id: 'institutional-stats',
+        label: 'Banco Central',
+        icon: <Landmark size={18} />,
+        sections: [
+          { id: 'balance', label: 'Balance' },
+          { id: 'series', label: 'Series históricas' },
+          { id: 'carry', label: 'Carry trade' },
+          { id: 'rates', label: 'Tasas de interés' },
+        ],
+      },
+      {
+        id: 'political-analysis',
+        label: 'Política y leyes',
+        icon: <Scale size={18} />,
+        sections: [
+          { id: 'radar', label: 'Riesgo político' },
+          { id: 'rigi', label: 'Inversiones RIGI' },
+          { id: 'laws', label: 'Leyes y decretos' },
+        ],
+      },
+      {
+        id: 'news-intelligence',
+        label: 'Noticias',
+        icon: <Newspaper size={18} />,
+        sections: [],
+      },
+    ],
+  },
+  {
+    title: 'Herramientas',
+    items: [
+      {
+        id: 'financial-tools',
+        label: 'Calculadoras',
+        icon: <Calculator size={18} />,
+        sections: [
+          { id: 'arbitrage', label: 'Arbitraje de dólares' },
+          { id: 'real-rate', label: 'Tasa real' },
+          { id: 'dossier', label: 'Exportar informe' },
+        ],
+      },
+    ],
+  },
+];
+
+export const Brand: React.FC<{ onClick: () => void; className?: string }> = ({ onClick, className }) => (
+  <button type="button" onClick={onClick} aria-label="Ir al inicio" className={clsx('flex items-center gap-2.5', className)}>
+    <img src="/favicon.svg" alt="" className="w-9 h-9 shrink-0" />
+    <span className="text-[17px] font-extrabold tracking-tight whitespace-nowrap">PESO ARGENTINO</span>
+  </button>
+);
 
 export const SidebarNavigation: React.FC<SidebarNavigationProps> = ({
   activeFeature,
@@ -54,320 +148,108 @@ export const SidebarNavigation: React.FC<SidebarNavigationProps> = ({
   isOpen,
   onClose,
 }) => {
-  const [expandedMenu, setExpandedMenu] = useState<NavigationFeatureId | null>(activeFeature);
+  const navRef = useRef<HTMLElement>(null);
+  const [marker, setMarker] = useState<{ top: number; height: number } | null>(null);
 
-  const navItems: NavItem[] = [
-    {
-      id: 'dashboard',
-      label: 'Dashboard Principal',
-      sublabel: 'Dólar, Brecha & Macro Oficial',
-      icon: <LayoutDashboard size={18} />,
-      badge: 'EN VIVO',
-      subItems: [
-        { id: 'quotes', label: 'Cotizaciones Dólar (DolarApi)' },
-        { id: 'macro', label: 'KPIs Macroeconómicos BCRA' },
-        { id: 'breach', label: 'Brecha Cambiaria Oficial vs CCL' },
-      ],
-    },
-    {
-      id: 'markets',
-      label: 'Mercados & Renta Fija',
-      sublabel: 'BYMA, Merval, Bonos & CEDEARs',
-      icon: <TrendingUp size={18} />,
-      badge: 'BYMA',
-      subItems: [
-        { id: 'panel-lider', label: 'Panel Líder BYMA' },
-        { id: 'panel-general', label: 'Panel General' },
-        { id: 'cedears', label: 'CEDEARs en Wall Street' },
-        { id: 'sovereign-bonds', label: 'Bonos Hard Dollar (AL/GD)' },
-        { id: 'bopreal', label: 'Curva Bopreal BCRA' },
-        { id: 'cer-bonds', label: 'Bonos Tasa Fija & CER' },
-        { id: 'adrs', label: 'ADRs Argentinos en NYSE' },
-        { id: 'commodities', label: 'Commodities del Agro (Matba)' },
-      ],
-    },
-    {
-      id: 'lecaps-curve',
-      label: 'Curva de Lecaps',
-      sublabel: 'Tasas ETTI, TEM & TNA Tesoro',
-      icon: <Layers size={18} />,
-      badge: 'TASA FIJA',
-      subItems: [
-        { id: 'curve-chart', label: 'Estructura ETTI (SVG Dinámico)' },
-        { id: 'arbitrage', label: 'Estrategias de Carry Trade' },
-        { id: 'table', label: 'Detalle de Letras & Boncaps' },
-      ],
-    },
-    {
-      id: 'bond-detail',
-      label: 'Análisis Bono AL30',
-      sublabel: 'Calculadora TIR, Paridad & Cash Flow',
-      icon: <Calculator size={18} />,
-      badge: 'CALCULADORA',
-      subItems: [
-        { id: 'technical', label: 'Ficha Técnica & Amortización' },
-        { id: 'calculator', label: 'Calculadora de TIR y Rendimiento' },
-        { id: 'cashflow', label: 'Cronograma de Cupones 2025-2030' },
-      ],
-    },
-    {
-      id: 'institutional-stats',
-      label: 'Estadísticas BCRA',
-      sublabel: 'Balance, Reservas & Agregados',
-      icon: <Landmark size={18} />,
-      badge: 'OFICIAL',
-      subItems: [
-        { id: 'balance', label: 'Balance General BCRA' },
-        { id: 'series', label: 'Series Comparativas Macro' },
-        { id: 'carry', label: 'Carry Trade & Tasas Reales' },
-        { id: 'rates', label: 'Tasas de Interés y Plazo Fijo' },
-      ],
-    },
-    {
-      id: 'political-analysis',
-      label: 'Análisis Político',
-      sublabel: 'Gobernabilidad, Leyes & RIGI',
-      icon: <Scale size={18} />,
-      badge: 'RIGI',
-      subItems: [
-        { id: 'radar', label: 'Radar de Riesgo Político' },
-        { id: 'rigi', label: 'Pipeline de Inversiones RIGI' },
-        { id: 'laws', label: 'Monitoreo de Leyes & DNU' },
-      ],
-    },
-    {
-      id: 'news-intelligence',
-      label: 'Intelligence Feed',
-      sublabel: 'Noticias en Tiempo Real & IA',
-      icon: <Newspaper size={18} />,
-      badge: 'IA FEED',
-      subItems: [
-        { id: 'brief', label: 'Síntesis Ejecutiva con IA' },
-        { id: 'critical', label: 'Cables de Impacto Crítico' },
-      ],
-    },
-    {
-      id: 'financial-tools',
-      label: 'Herramientas & Arbitraje',
-      sublabel: 'Brechas, Tasa Real & Dossier',
-      icon: <ArrowRightLeft size={18} />,
-      badge: 'NUEVO',
-      subItems: [
-        { id: 'arbitrage', label: 'Calculadora de Arbitraje & Brechas' },
-        { id: 'real-rate', label: 'Proyector de Tasa Real (Lecaps vs CER)' },
-        { id: 'dossier', label: 'Exportador de Reportes (PDF/Excel)' },
-      ],
-    },
-  ];
+  // La marca activa se desliza hasta el módulo elegido
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const measure = () => {
+      const el = nav.querySelector<HTMLElement>('[aria-current="page"]');
+      if (el) setMarker({ top: el.offsetTop, height: el.offsetHeight });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(nav);
+    return () => ro.disconnect();
+  }, [activeFeature]);
 
-  const handleItemClick = (id: NavigationFeatureId) => {
-    onSelectFeature(id);
-    setExpandedMenu((prev) => (prev === id ? null : id));
-  };
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
 
-  const handleSubItemClick = (featureId: NavigationFeatureId, subItemId: string) => {
-    onSelectFeature(featureId, subItemId);
+  const go = (id: NavigationFeatureId, section?: string) => {
+    onSelectFeature(id, section);
     onClose();
   };
 
   return (
     <>
-      {/* Mobile Backdrop */}
-      {isOpen && (
-        <div
-          className="fixed inset-0 bg-slate-950/70 backdrop-blur-md z-50 lg:hidden transition-opacity duration-300"
-          onClick={onClose}
-        />
-      )}
+      {isOpen && <div className="fixed inset-0 z-50 bg-navy/60 animate-scrim lg:hidden" onClick={onClose} />}
 
-      {/* Sidebar Aside */}
       <aside
         className={clsx(
-          'fixed lg:sticky top-0 lg:top-[4.5rem] left-0 z-50 lg:z-30 h-full lg:h-[calc(100vh-5.5rem)] w-72 2xl:w-80 3xl:w-84 bg-white/95 dark:bg-[#090C10]/95 backdrop-blur-md border-r border-surface-container-highest dark:border-[#1E2638] transition-all duration-300 ease-out flex flex-col justify-between overflow-y-auto shrink-0 shadow-lg lg:shadow-none lg:rounded-2xl lg:border',
-          isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+          'fixed lg:sticky inset-y-0 left-0 top-0 z-50 lg:z-30 h-dvh w-[17rem] lg:w-60 shrink-0 bg-navy text-white flex flex-col transition-[transform,visibility] duration-300 ease-out',
+          isOpen ? 'translate-x-0' : '-translate-x-full invisible lg:visible lg:translate-x-0'
         )}
       >
-        {/* Navigation List */}
-        <div className="p-3 sm:p-4 space-y-4 sm:space-y-6">
-          {/* Mobile Header with Close Button */}
-          <div className="flex items-center justify-between lg:hidden border-b border-surface-container-highest dark:border-[#1E2638] pb-3">
-            <button
-              type="button"
-              onClick={() => {
-                onSelectFeature('dashboard');
-                onClose();
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="flex items-center gap-2 text-left group cursor-pointer"
-              title="Ir al Inicio (Dashboard)"
-            >
-              <img
-                src="/favicon.svg"
-                alt="Sol de Mayo"
-                className="w-6 h-6 object-contain group-hover:scale-105 transition-transform"
-              />
-              <span className="font-sans font-black text-base text-slate-900 dark:text-white uppercase group-hover:text-emerald-400 transition-colors">
-                PESO ARGENTINO
-              </span>
-            </button>
-            <button
-              onClick={onClose}
-              className="p-1.5 rounded-xl text-outline dark:text-slate-400 hover:text-emerald-500 hover:bg-surface-container dark:hover:bg-[#131822]"
-              aria-label="Cerrar menú"
-            >
-              <X size={18} />
-            </button>
-          </div>
-          <div>
-            <div className="px-3 pb-2 font-eyebrow text-outline dark:text-slate-400 font-bold tracking-wider">
-              Módulos Institucionales
-            </div>
-
-            <nav className="space-y-1.5">
-              {navItems.map((item) => {
-                const isActive = activeFeature === item.id;
-                const isMenuOpen = expandedMenu === item.id;
-
-                return (
-                  <div key={item.id} className="space-y-1">
-                    <button
-                      onClick={() => handleItemClick(item.id)}
-                      className={clsx(
-                        'w-full text-left p-2.5 sm:p-3 rounded-xl transition-all duration-200 flex items-start gap-2.5 sm:gap-3 group relative border select-none',
-                        isActive
-                          ? 'bg-slate-950 dark:bg-[#131822] text-white dark:text-emerald-400 border-slate-800 dark:border-emerald-500/50 shadow-emerald-glow scale-[1.02]'
-                          : 'bg-white dark:bg-[#0F141C] hover:bg-slate-100 dark:hover:bg-[#161B26] text-slate-900 dark:text-slate-100 border-transparent hover:border-surface-container-highest dark:hover:border-[#1E2638] hover:translate-x-1'
-                      )}
-                    >
-                      <span
-                        className={clsx(
-                          'p-2 rounded-lg shrink-0 transition-colors',
-                          isActive
-                            ? 'bg-emerald-500/20 text-emerald-400'
-                            : 'bg-slate-100 dark:bg-[#161B26] text-slate-600 dark:text-slate-300 group-hover:text-emerald-500 dark:group-hover:text-emerald-400'
-                        )}
-                      >
-                        {item.icon}
-                      </span>
-
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-1">
-                          <span
-                            className={clsx(
-                              'font-sans font-bold text-xs 2xl:text-sm truncate transition-colors',
-                              isActive
-                                ? 'text-white dark:text-emerald-400'
-                                : 'text-slate-900 dark:text-slate-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-400'
-                            )}
-                          >
-                            {item.label}
-                          </span>
-                          {item.badge && (
-                            <span
-                              className={clsx(
-                                'text-[10px] font-sans font-bold px-2 py-0.5 rounded-full uppercase tracking-wider whitespace-nowrap inline-flex items-center justify-center shrink-0 leading-tight',
-                                isActive
-                                  ? 'bg-emerald-500 text-slate-950 shadow-xs'
-                                  : 'bg-surface-container dark:bg-[#161B26] text-on-surface-variant dark:text-slate-300 border dark:border-[#1E2638]'
-                              )}
-                            >
-                              {item.badge}
-                            </span>
-                          )}
-                        </div>
-                        <p
-                          className={clsx(
-                            'text-[11px] 2xl:text-xs font-sans truncate mt-0.5 transition-colors',
-                            isActive
-                              ? 'text-slate-300 dark:text-emerald-300/80'
-                              : 'text-on-surface-variant dark:text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-200'
-                          )}
-                        >
-                          {item.sublabel}
-                        </p>
-                      </div>
-
-                      <div className="shrink-0 self-center text-outline-variant dark:text-slate-400 group-hover:text-emerald-500 dark:group-hover:text-emerald-100 transition-transform duration-200">
-                        <ChevronDown
-                          size={14}
-                          className={clsx(
-                            'transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
-                            isMenuOpen ? 'rotate-180 text-emerald-400' : ''
-                          )}
-                        />
-                      </div>
-                    </button>
-
-                    {/* Fluid Expandable Sub-items Accordion */}
-                    {item.subItems && (
-                      <div
-                        className={`accordion-content-wrapper ${
-                          isMenuOpen ? 'is-open' : ''
-                        }`}
-                      >
-                        <div className="accordion-content-inner">
-                          <div className="pl-9 pr-2 py-1 space-y-1">
-                            {item.subItems.map((sub) => {
-                              const isSubActive = isActive && activeSubItem === sub.id;
-
-                              return (
-                                <button
-                                  key={sub.id}
-                                  onClick={() => handleSubItemClick(item.id, sub.id)}
-                                  className={clsx(
-                                    'w-full text-left py-1.5 px-3 rounded-lg text-xs font-sans transition-all duration-150 flex items-center gap-2 group',
-                                    isSubActive
-                                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold border-l-2 border-emerald-500'
-                                      : 'text-on-surface-variant dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-300 hover:bg-surface-container dark:hover:bg-[#161B26]'
-                                  )}
-                                >
-                                  <CircleDot
-                                    size={10}
-                                    className={clsx(
-                                      'shrink-0 transition-colors',
-                                      isSubActive
-                                        ? 'text-emerald-500 fill-emerald-500'
-                                        : 'text-outline dark:text-slate-500 group-hover:text-emerald-400'
-                                    )}
-                                  />
-                                  <span className="truncate">{sub.label}</span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </nav>
-          </div>
-
-          {/* Quick Institutional Summary Card in Sidebar */}
-          <div className="p-3.5 bg-surface-container-low dark:bg-[#0F141C] border border-surface-container-highest dark:border-[#1E2638] rounded-xl shadow-xs">
-            <div className="flex items-center gap-1.5 text-slate-900 dark:text-emerald-400 mb-1">
-              <Shield size={14} className="text-emerald-500" />
-              <span className="font-sans font-bold text-xs uppercase tracking-wide">
-                Régimen Monetario
-              </span>
-            </div>
-            <p className="text-[11px] font-sans text-on-surface-variant dark:text-slate-300 leading-relaxed">
-              Fase 2 de Estabilización: Ancla fiscal, saneamiento del balance BCRA y flotación administrada.
-            </p>
-            <div className="mt-2 pt-2 border-t border-surface-container dark:border-[#1E2638] flex items-center justify-between text-[10px] font-sans text-outline dark:text-slate-400">
-              <span>Superávit Financiero</span>
-              <span className="text-emerald-600 dark:text-emerald-400 font-bold">+0,4% PBI</span>
-            </div>
-          </div>
+        <div className="flex items-center justify-between px-4 h-16 shrink-0">
+          <Brand onClick={() => go('dashboard')} />
+          <button onClick={onClose} className="lg:hidden p-2 rounded-lg text-white/70 hover:text-white" aria-label="Cerrar menú">
+            <X size={20} />
+          </button>
         </div>
 
-        {/* Sidebar Footer */}
-        <div className="p-3 sm:p-4 border-t border-surface-container-highest dark:border-[#1E2638] bg-surface-container-lowest dark:bg-[#070A0E] lg:rounded-b-2xl">
-          <div className="text-[11px] font-sans text-on-surface-variant dark:text-slate-400 flex items-center justify-between">
-            <span className="font-semibold text-slate-900 dark:text-slate-200">Peso Argentino Terminal</span>
-            <span className="font-mono text-emerald-500 text-[10px] font-bold">ONLINE ●</span>
-          </div>
+        <nav ref={navRef} aria-label="Secciones" className="relative flex-1 overflow-y-auto no-scrollbar px-2 pb-4">
+          {marker && (
+            <span
+              aria-hidden
+              className="absolute left-2 right-2 top-0 rounded-lg bg-white/10 transition-transform duration-300 ease-out"
+              style={{ height: marker.height, transform: `translateY(${marker.top}px)` }}
+            />
+          )}
+          {NAV_GROUPS.map((group) => (
+            <div key={group.title} className="pt-4 first:pt-1">
+              <h2 className="px-3 pb-1.5 text-xs font-medium text-white/50">{group.title}</h2>
+              <ul>
+                {group.items.map((item) => {
+                  const active = item.id === activeFeature;
+                  return (
+                    <li key={item.id}>
+                      <button
+                        onClick={() => go(item.id)}
+                        aria-current={active ? 'page' : undefined}
+                        className={clsx(
+                          'relative w-full h-10 px-3 rounded-lg flex items-center gap-3 text-sm text-left',
+                          active ? 'text-white font-medium' : 'text-white/70 hover:text-white'
+                        )}
+                      >
+                        <span className={active ? 'text-[#7cbee9]' : ''}>{item.icon}</span>
+                        {item.label}
+                      </button>
+                      {item.sections.length > 0 && (
+                        <div className={clsx('accordion-content-wrapper', active && 'is-open')}>
+                          <ul className="accordion-content-inner ml-[1.3rem] border-l border-white/15">
+                            {item.sections.map((s) => (
+                              <li key={s.id}>
+                                <button
+                                  onClick={() => go(item.id, s.id)}
+                                  className={clsx(
+                                    'w-full py-1.5 pl-5 pr-2 text-left text-[13px]',
+                                    active && activeSubItem === s.id ? 'text-[#7cbee9]' : 'text-white/60 hover:text-white'
+                                  )}
+                                >
+                                  {s.label}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </nav>
+
+        <div className="p-4 border-t border-white/10">
+          <ConnectionStatus />
         </div>
       </aside>
     </>

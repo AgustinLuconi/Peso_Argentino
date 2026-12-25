@@ -1,74 +1,50 @@
 import React from 'react';
 import { BondDetail } from '../domain/BondDetail';
 import { Card } from '@core/ui/components/Card';
-import { Badge } from '@core/ui/components/Badge';
-import { ArrowRightLeft } from 'lucide-react';
+import { fixed } from '@core/utils/format';
 
-export const ParitySpreadCard: React.FC<{ bond: BondDetail }> = ({ bond }) => {
-  return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-      {/* Parity & Law Comparison */}
-      <Card variant="default" accent="none" className="space-y-3.5">
-        <div className="flex items-center justify-between border-b border-surface-container-highest pb-2.5">
-          <h3 className="font-h3 text-sm sm:text-base text-primary">
-            Paridad vs Ley Extranjera (Arbitraje AL30 / GD30)
-          </h3>
-          <Badge variant="gold" size="sm">
-            SPREAD LEY
-          </Badge>
-        </div>
+const PARITIES = [
+  { name: 'GD30, ley de Nueva York', value: 68.1, bar: 'bg-brand' },
+  { name: 'AL30, ley argentina', value: 64.8, bar: 'bg-brand/30' },
+] as const;
 
-        <p className="text-xs font-sans text-on-surface-variant leading-relaxed">
-          El diferencial de paridad entre títulos de ley local (AL30) y títulos de ley extranjera (GD30) refleja la prima de riesgo jurisdiccional. Históricamente este spread se ha comprimido durante procesos de normalización macroeconómica.
-        </p>
+export const ParitySpreadCard: React.FC<{ bond: BondDetail }> = ({ bond }) => (
+  <div className="space-y-4 sm:space-y-6">
+    <Card>
+      <h2>Paridad según la ley</h2>
+      <dl className="mt-4 space-y-4">
+        {PARITIES.map((p) => (
+          <div key={p.name}>
+            <dt className="flex items-baseline justify-between text-sm">
+              {p.name}
+              <span className="num font-semibold">{fixed(p.value, 1)}%</span>
+            </dt>
+            <dd className="mt-1.5 h-2 rounded-full bg-sunken overflow-hidden">
+              <span className={`block h-full rounded-full grow-x ${p.bar}`} style={{ width: `${p.value}%` }} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-4 text-[13px] leading-relaxed text-muted">
+        La diferencia es lo que el mercado paga por tener tribunales extranjeros. Suele achicarse cuando la economía se
+        normaliza.
+      </p>
+    </Card>
 
-        <div className="grid grid-cols-2 gap-2.5 pt-1 font-sans text-xs">
-          <div className="p-3 bg-surface-container-low rounded-2xl border border-surface-container shadow-soft">
-            <span className="font-eyebrow text-outline block mb-1">AL30 (Ley Argentina)</span>
-            <span className="font-mono-tabular font-bold text-primary text-sm">64,8% Paridad</span>
+    <Card>
+      <h2>Canje de MEP a cable</h2>
+      <dl className="num mt-3 divide-y divide-line text-sm">
+        {[
+          ['Dólar MEP implícito', `$ ${fixed(bond.implicitMepDollar, 2)}`],
+          ['Dólar CCL implícito', `$ ${fixed(bond.implicitCclDollar, 2)}`],
+          ['Costo o ganancia del canje', bond.canjeRatio.format()],
+        ].map(([term, value]) => (
+          <div key={term} className="flex items-baseline justify-between gap-3 py-2.5 last:pb-0">
+            <dt className="text-muted">{term}</dt>
+            <dd className="font-semibold">{value}</dd>
           </div>
-          <div className="p-3 bg-surface-container-low rounded-2xl border border-surface-container shadow-soft">
-            <span className="font-eyebrow text-outline block mb-1">GD30 (Ley NY)</span>
-            <span className="font-mono-tabular font-bold text-secondary text-sm">68,1% Paridad</span>
-          </div>
-        </div>
-      </Card>
-
-      {/* Arbitrage & Canje */}
-      <Card variant="default" accent="none" className="space-y-3.5">
-        <div className="flex items-center justify-between border-b border-surface-container-highest pb-2.5">
-          <h3 className="font-h3 text-sm sm:text-base text-primary">
-            Arbitraje de Dólares (MEP vs Cable CCL)
-          </h3>
-          <div className="flex items-center gap-1">
-            <ArrowRightLeft size={14} className="text-gold" />
-            <span className="font-mono-tabular text-xs font-bold text-primary">
-              Canje: {bond.canjeRatio.format()}
-            </span>
-          </div>
-        </div>
-
-        <div className="space-y-2 text-xs font-sans">
-          <div className="flex justify-between items-center p-3 bg-surface-container-low rounded-xl border border-surface-container-high">
-            <span className="text-on-surface-variant">Dólar Implícito MEP (AL30):</span>
-            <span className="font-mono-tabular font-bold text-primary">
-              ${bond.implicitMepDollar.toFixed(2)}
-            </span>
-          </div>
-          <div className="flex justify-between items-center p-3 bg-surface-container-low rounded-xl border border-surface-container-high">
-            <span className="text-on-surface-variant">Dólar Implícito Cable CCL (AL30C):</span>
-            <span className="font-mono-tabular font-bold text-primary">
-              ${bond.implicitCclDollar.toFixed(2)}
-            </span>
-          </div>
-          <div className="flex justify-between items-center p-3 bg-champagne-light/50 border border-gold/30 rounded-xl">
-            <span className="text-secondary font-semibold">Costo / Ganancia de Canje:</span>
-            <span className="font-mono-tabular font-bold text-secondary">
-              {bond.canjeRatio.format()}
-            </span>
-          </div>
-        </div>
-      </Card>
-    </div>
-  );
-};
+        ))}
+      </dl>
+    </Card>
+  </div>
+);

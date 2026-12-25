@@ -30,7 +30,7 @@ export interface CommandPaletteModalProps {
 interface CommandItem {
   id: string;
   title: string;
-  category: 'Navegación' | 'Mercados & Activos' | 'Herramientas & Acciones';
+  category: 'Sección' | 'Activo' | 'Acción';
   icon: React.ReactNode;
   badge?: string;
   keywords: string;
@@ -100,38 +100,38 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
 
   const allItems: CommandItem[] = useMemo(() => {
     return [
-      // Herramientas & Acciones
+      // Herramientas y Acciones
       {
         id: 'toggle-currency',
-        title: `Alternar Moneda: Cambiar a ${displayCurrency === 'ARS' ? 'USD (Dólares)' : 'ARS (Pesos)'}`,
-        category: 'Herramientas & Acciones',
-        icon: <DollarSign size={16} className="text-emerald-500" />,
-        badge: '⌘U',
+        title: `Ver montos en ${displayCurrency === 'ARS' ? 'dólares' : 'pesos'}`,
+        category: 'Acción',
+        icon: <DollarSign size={16} className="text-brand" />,
+        badge: 'Ctrl U',
         keywords: 'moneda divisa dolares pesos usd ars toggle switch',
         action: () => setDisplayCurrency(displayCurrency === 'ARS' ? 'USD' : 'ARS'),
       },
       {
         id: 'toggle-theme',
-        title: `Alternar Tema: Cambiar a Modo ${theme === 'dark' ? 'Claro' : 'Oscuro'}`,
-        category: 'Herramientas & Acciones',
-        icon: theme === 'dark' ? <Sun size={16} className="text-amber-400" /> : <Moon size={16} className="text-slate-700" />,
+        title: `Usar tema ${theme === 'dark' ? 'claro' : 'oscuro'}`,
+        category: 'Acción',
+        icon: theme === 'dark' ? <Sun size={16} className="text-warn" /> : <Moon size={16} className="text-ink" />,
         keywords: 'tema modo oscuro claro dark light theme color',
         action: toggleTheme,
       },
       {
         id: 'copilot-ai',
-        title: 'Abrir Copiloto Financiero con Inteligencia Artificial',
-        category: 'Herramientas & Acciones',
-        icon: <Sparkles size={16} className="text-emerald-400" />,
-        badge: 'GRATIS (⌘J)',
+        title: 'Abrir el copiloto con IA',
+        category: 'Acción',
+        icon: <Sparkles size={16} className="text-brand" />,
+        badge: 'Ctrl J',
         keywords: 'copiloto ia inteligencia artificial gemini chat preguntas dudas',
         action: onOpenAiCopilot,
       },
       {
         id: 'converter-modal',
-        title: 'Abrir Calculadora & Conversor de Divisas',
-        category: 'Herramientas & Acciones',
-        icon: <ArrowRightLeft size={16} className="text-cyan-400" />,
+        title: 'Convertir monedas',
+        category: 'Acción',
+        icon: <ArrowRightLeft size={16} className="text-brand" />,
         keywords: 'conversor divisas cambio dolar mep blue ccl oficial calculo',
         action: onOpenConverter,
       },
@@ -139,63 +139,63 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       // Navegación a Módulos
       {
         id: 'nav-dashboard',
-        title: 'Dashboard Principal: Dólar, Brecha & Variables Macro',
-        category: 'Navegación',
-        icon: <LayoutDashboard size={16} className="text-emerald-500" />,
+        title: 'Dólar y brecha',
+        category: 'Sección',
+        icon: <LayoutDashboard size={16} className="text-brand" />,
         badge: 'Tecla 1',
         keywords: 'dashboard inicio dolar blue mep ccl oficial cotizaciones brecha macro reservas bcra',
         action: () => onNavigate('dashboard'),
       },
       {
         id: 'nav-markets',
-        title: 'Mercados & Renta Fija: BYMA, Merval, Bonos & CEDEARs',
-        category: 'Navegación',
-        icon: <TrendingUp size={16} className="text-blue-500" />,
+        title: 'Acciones y bonos',
+        category: 'Sección',
+        icon: <TrendingUp size={16} className="text-brand" />,
         badge: 'Tecla 2',
         keywords: 'mercados renta fija merval byma acciones bonos soberanos cedears adrs commodities',
         action: () => onNavigate('markets'),
       },
       {
         id: 'nav-lecaps',
-        title: 'Curva de Lecaps & Boncaps: Tasas ETTI, TEM & TNA Tesoro',
-        category: 'Navegación',
-        icon: <Layers size={16} className="text-amber-500" />,
+        title: 'Lecaps y Boncaps',
+        category: 'Sección',
+        icon: <Layers size={16} className="text-warn" />,
         badge: 'Tecla 3',
         keywords: 'curva lecaps boncaps letras tesoro tasa fija etti tem tna tea carry',
         action: () => onNavigate('lecaps-curve'),
       },
       {
         id: 'nav-al30',
-        title: 'Análisis Bono AL30: Calculadora TIR, Paridad & Cronograma de Cupones',
-        category: 'Navegación',
-        icon: <Calculator size={16} className="text-indigo-500" />,
+        title: 'Bonos AL30 y GD30',
+        category: 'Sección',
+        icon: <Calculator size={16} className="text-brand" />,
         badge: 'Tecla 4',
         keywords: 'bono al30 al30d al30c gd30 tir paridad calculadora cupones amortizacion cash flow',
         action: () => onNavigate('bond-detail'),
       },
       {
         id: 'nav-stats',
-        title: 'Estadísticas BCRA: Balance, Reservas & Simulador de Carry Trade',
-        category: 'Navegación',
-        icon: <Landmark size={16} className="text-purple-500" />,
+        title: 'Banco Central',
+        category: 'Sección',
+        icon: <Landmark size={16} className="text-brand" />,
         badge: 'Tecla 5',
         keywords: 'estadisticas bcra balance reservas base monetaria carry trade simulador tasas plazos fijos lefis',
         action: () => onNavigate('institutional-stats'),
       },
       {
         id: 'nav-political',
-        title: 'Análisis Político & Regulatorio: Gobernabilidad, Leyes & RIGI',
-        category: 'Navegación',
-        icon: <Scale size={16} className="text-rose-500" />,
+        title: 'Política y leyes',
+        category: 'Sección',
+        icon: <Scale size={16} className="text-down" />,
         badge: 'Tecla 6',
         keywords: 'analisis politico gobernabilidad radar rigi leyes decretos dnu congreso',
         action: () => onNavigate('political-analysis'),
       },
       {
         id: 'nav-news',
-        title: 'Intelligence Feed: Noticias Macroeconómicas en Tiempo Real',
-        category: 'Navegación',
-        icon: <Newspaper size={16} className="text-amber-400" />,
+        title: 'Intelligence feed: noticias macroeconómicas en tiempo real',
+        category: 'Sección',
+        icon: <Newspaper size={16} className="text-warn" />,
         badge: 'Tecla 7',
         keywords: 'noticias intelligence feed comunicados finanzas bloomberg ambito infobae cables',
         action: () => onNavigate('news-intelligence'),
@@ -205,45 +205,45 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       {
         id: 'asset-al30',
         title: 'Bono Soberano AL30 (Bono República Argentina USD 2030)',
-        category: 'Mercados & Activos',
-        icon: <TrendingUp size={16} className="text-emerald-500" />,
-        badge: 'BONO USD',
+        category: 'Activo',
+        icon: <TrendingUp size={16} className="text-brand" />,
+        badge: 'Bono en dólares',
         keywords: 'al30 al30d bono soberano dolares',
         action: () => onNavigate('bond-detail'),
       },
       {
         id: 'asset-gd30',
         title: 'Bono Global GD30 (Ley Nueva York USD 2030)',
-        category: 'Mercados & Activos',
-        icon: <TrendingUp size={16} className="text-emerald-500" />,
-        badge: 'GLOBAL NY',
+        category: 'Activo',
+        icon: <TrendingUp size={16} className="text-brand" />,
+        badge: 'Ley Nueva York',
         keywords: 'gd30 gd30d ley extranjera bono',
         action: () => onNavigate('markets', 'sovereign-bonds'),
       },
       {
         id: 'asset-s31o5',
-        title: 'Letra del Tesoro S31O5 (Lecap Vencimiento Octubre 2025)',
-        category: 'Mercados & Activos',
-        icon: <Layers size={16} className="text-amber-500" />,
-        badge: 'LECAP',
+        title: 'Letra del Tesoro S31O5 (Lecap vencimiento octubre 2025)',
+        category: 'Activo',
+        icon: <Layers size={16} className="text-warn" />,
+        badge: 'Lecap',
         keywords: 's31o5 s14o5 s28n5 lecap letra tesoro',
         action: () => onNavigate('lecaps-curve'),
       },
       {
         id: 'asset-ggal',
         title: 'Grupo Financiero Galicia (GGAL / BYMA)',
-        category: 'Mercados & Activos',
-        icon: <TrendingUp size={16} className="text-blue-500" />,
-        badge: 'MERVAL',
+        category: 'Activo',
+        icon: <TrendingUp size={16} className="text-brand" />,
+        badge: 'Merval',
         keywords: 'ggal galicia banco merval byma',
         action: () => onNavigate('markets', 'panel-lider'),
       },
       {
         id: 'asset-ypfd',
         title: 'YPF S.A. (YPFD / BYMA)',
-        category: 'Mercados & Activos',
-        icon: <TrendingUp size={16} className="text-blue-500" />,
-        badge: 'MERVAL',
+        category: 'Activo',
+        icon: <TrendingUp size={16} className="text-brand" />,
+        badge: 'Merval',
         keywords: 'ypfd ypf petroleo merval byma',
         action: () => onNavigate('markets', 'panel-lider'),
       },
@@ -286,27 +286,35 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
     }
   };
 
+  // Escape cierra aunque el foco no esté en el buscador
+  useEffect(() => {
+    if (!isOpen) return;
+    const onEscape = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onEscape);
+    return () => window.removeEventListener('keydown', onEscape);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 p-4 bg-slate-950/75 backdrop-blur-md animate-in fade-in duration-150">
-      <div className="bg-white dark:bg-[#0F141C] border border-surface-container-highest dark:border-[#1E2638] rounded-3xl max-w-2xl w-full shadow-tactile overflow-hidden animate-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-[60] flex items-start justify-center pt-16 sm:pt-24 p-4 bg-navy/60 duration-150">
+      <div className="bg-card border border-line rounded-3xl max-w-2xl w-full overflow-hidden animate-pop duration-150">
         {/* Search Input Bar */}
-        <div className="relative p-4 border-b border-surface-container-highest dark:border-[#1E2638] flex items-center gap-3">
-          <Search size={20} className="text-emerald-500 shrink-0" />
+        <div className="relative p-4 border-b border-line flex items-center gap-3">
+          <Search size={20} className="text-brand shrink-0" />
           <input
             type="text"
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Buscar módulo, activo o calcular (ej: 'AL30', '1500 usd a mep', 'Carry', '5000 * 1350')..."
-            className="w-full bg-transparent text-sm sm:text-base font-sans text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none"
+            placeholder="Probá con AL30, 1500 usd a mep o 5000 * 1350"
+            className="w-full bg-transparent text-sm sm:text-base text-ink placeholder-muted focus:outline-none"
           />
           {query && (
             <button
               onClick={() => setQuery('')}
-              className="text-xs font-mono text-slate-400 hover:text-slate-200 px-2 py-0.5 rounded bg-surface-container dark:bg-[#131822]"
+              className="text-xs num text-muted hover:text-ink px-2 py-0.5 rounded bg-sunken"
             >
               Borrar
             </button>
@@ -320,24 +328,24 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
               navigator.clipboard.writeText(calculatedResult.result);
               onClose();
             }}
-            className="p-3.5 sm:p-4 mx-3 my-2.5 bg-emerald-500/10 dark:bg-emerald-950/30 border border-emerald-500/40 rounded-2xl cursor-pointer hover:bg-emerald-500/15 transition-colors flex items-center justify-between gap-2 min-w-0 overflow-hidden"
+            className="p-3.5 sm:p-4 mx-3 my-2.5 bg-brand/10 border border-brand/30 rounded-2xl cursor-pointer hover:bg-brand/10 transition-colors flex items-center justify-between gap-2 min-w-0 overflow-hidden"
           >
             <div className="space-y-0.5 min-w-0 flex-1 overflow-hidden">
               <div className="flex items-center gap-2 min-w-0">
-                <Zap size={15} className="text-emerald-500 shrink-0" />
-                <span className="text-xs font-mono font-bold text-slate-700 dark:text-slate-300 truncate block">
+                <Zap size={15} className="text-brand shrink-0" />
+                <span className="text-xs num font-semibold text-ink truncate block">
                   {calculatedResult.title}
                 </span>
               </div>
-              <span className="text-lg sm:text-xl font-mono font-extrabold text-emerald-600 dark:text-emerald-400 block truncate tracking-tight">
+              <span className="text-lg sm:text-xl num font-semibold text-brand block truncate">
                 {calculatedResult.result}
               </span>
-              <p className="text-[11px] font-sans text-slate-500 dark:text-slate-400 truncate">
+              <p className="text-xs text-muted truncate">
                 {calculatedResult.subtitle} · (Haz clic o Enter para copiar)
               </p>
             </div>
 
-            <kbd className="hidden sm:inline-block px-2.5 py-1 text-xs font-mono font-bold bg-white dark:bg-[#0F141C] text-emerald-500 border border-emerald-500/30 rounded-xl shadow-xs shrink-0">
+            <kbd className="hidden sm:inline-block px-2.5 py-1 text-xs num font-semibold bg-card text-brand border border-brand/30 rounded-xl shrink-0">
               Enter ↵
             </kbd>
           </div>
@@ -346,8 +354,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
         {/* Results List */}
         <div className="max-h-[60vh] overflow-y-auto p-2 sm:p-3 space-y-1">
           {filteredItems.length === 0 ? (
-            <div className="py-12 text-center text-slate-400 font-sans text-xs">
-              No se encontraron comandos o activos para "<span className="font-bold text-slate-200">{query}</span>"
+            <div className="py-12 text-center text-muted text-xs">
+              No hay resultados para "<span className="font-semibold text-ink">{query}</span>"
             </div>
           ) : (
             filteredItems.map((item, idx) => {
@@ -363,16 +371,16 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                   onMouseEnter={() => setSelectedIndex(idx)}
                   className={`w-full text-left p-3 rounded-2xl flex items-center justify-between transition-all duration-100 ${
                     isSelected
-                      ? 'bg-slate-950 dark:bg-[#131822] text-white border border-slate-800 dark:border-emerald-500/40 shadow-emerald-glow'
-                      : 'hover:bg-surface-container-low dark:hover:bg-[#161B26] text-slate-900 dark:text-slate-200 border border-transparent'
+                      ? 'bg-brand/10 text-ink border border-brand/30'
+                      : 'hover:bg-sunken text-ink border border-transparent'
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <span
                       className={`p-2 rounded-xl shrink-0 ${
                         isSelected
-                          ? 'bg-emerald-500/20 text-emerald-400'
-                          : 'bg-surface-container dark:bg-[#161B26] text-slate-500 dark:text-slate-400'
+                          ? 'bg-brand/10 text-brand'
+                          : 'bg-sunken text-muted'
                       }`}
                     >
                       {item.icon}
@@ -380,15 +388,15 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
 
                     <div className="min-w-0">
                       <span
-                        className={`font-sans font-bold text-xs sm:text-sm block truncate ${
-                          isSelected ? 'text-white dark:text-emerald-400' : 'text-slate-900 dark:text-slate-100'
+                        className={`font-semibold text-xs sm:text-sm block truncate ${
+                          isSelected ? 'text-ink' : 'text-ink'
                         }`}
                       >
                         {item.title}
                       </span>
                       <span
-                        className={`text-[10px] font-mono block uppercase ${
-                          isSelected ? 'text-slate-400 dark:text-emerald-300/70' : 'text-slate-500 dark:text-slate-400'
+                        className={`text-[11px] num block ${
+                          isSelected ? 'text-muted' : 'text-muted'
                         }`}
                       >
                         {item.category}
@@ -399,10 +407,10 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                   <div className="flex items-center gap-2 shrink-0">
                     {item.badge && (
                       <span
-                        className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-lg uppercase ${
+                        className={`text-[11px] num font-semibold px-2 py-0.5 rounded-lg ${
                           isSelected
-                            ? 'bg-emerald-500 text-slate-950 shadow-xs'
-                            : 'bg-surface-container dark:bg-[#161B26] text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-[#1E2638]'
+                            ? 'bg-brand text-on-brand'
+                            : 'bg-sunken text-muted border border-line'
                         }`}
                       >
                         {item.badge}
@@ -410,7 +418,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                     )}
                     <ArrowRight
                       size={14}
-                      className={isSelected ? 'text-emerald-400 translate-x-0.5 transition-transform' : 'text-slate-400'}
+                      className={isSelected ? 'text-brand translate-x-0.5 transition-transform' : 'text-muted'}
                     />
                   </div>
                 </button>
@@ -420,15 +428,15 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
         </div>
 
         {/* Footer Navigation Bar */}
-        <div className="p-3 bg-surface-container-low dark:bg-[#131822] border-t border-surface-container-highest dark:border-[#1E2638] flex items-center justify-between text-[11px] font-mono text-slate-500 dark:text-slate-400">
+        <div className="p-3 bg-sunken border-t border-line flex items-center justify-between text-xs num text-muted">
           <div className="flex items-center gap-3">
-            <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-[#0F141C] rounded border border-slate-300 dark:border-[#1E2638]">↑↓</kbd> Navegar</span>
-            <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-[#0F141C] rounded border border-slate-300 dark:border-[#1E2638]">↵</kbd> Seleccionar</span>
-            <span><kbd className="px-1.5 py-0.5 bg-white dark:bg-[#0F141C] rounded border border-slate-300 dark:border-[#1E2638]">Esc</kbd> Cerrar</span>
+            <span><kbd className="px-1.5 py-0.5 bg-card rounded border border-line">↑↓</kbd> Navegar</span>
+            <span><kbd className="px-1.5 py-0.5 bg-card rounded border border-line">↵</kbd> Seleccionar</span>
+            <span><kbd className="px-1.5 py-0.5 bg-card rounded border border-line">Esc</kbd> Cerrar</span>
           </div>
 
-          <span className="text-emerald-500 font-bold hidden sm:inline">
-            Terminal Financiera v2.0
+          <span className="text-brand font-semibold hidden sm:inline">
+            
           </span>
         </div>
       </div>

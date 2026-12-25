@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
+import { API_CONFIG } from '@core/config/api.config';
+import { fixed } from '@core/utils/format';
 import {
   X,
   FileSpreadsheet,
   FileText,
   Download,
   Printer,
-  Building,
-} from 'lucide-react';
-import { Badge } from '@core/ui/components/Badge';
+  } from 'lucide-react';
 
 interface InstitutionalExportModalProps {
   isOpen: boolean;
@@ -37,6 +37,30 @@ interface DossierData {
   }[];
 }
 
+/** Datos de respaldo para cuando el servidor no responde. */
+const FALLBACK_DOSSIER: DossierData = {
+   title: 'Dossier ejecutivo de mercados y macroeconomía Argentina',
+   generatedAt: '',
+   quotes: [
+     { name: 'Dólar oficial (BNA)', type: 'oficial', buyPrice: 1063.5, sellPrice: 1065.0, spread: 1.5 },
+     { name: 'Dólar bolsa (MEP AL30)', type: 'mep', buyPrice: 1199.0, sellPrice: 1205.0, spread: 6.0 },
+     { name: 'Contado con liquidación', type: 'ccl', buyPrice: 1209.0, sellPrice: 1215.0, spread: 6.0 },
+     { name: 'Dólar libre (Blue)', type: 'blue', buyPrice: 1195.0, sellPrice: 1220.0, spread: 25.0 },
+     { name: 'Dólar cripto (USDT)', type: 'cripto', buyPrice: 1203.0, sellPrice: 1212.0, spread: 9.0 },
+   ],
+   macro: {
+     riesgoPais: 505,
+     inflationMonthly: 2.1,
+     reservasUsdM: 30412,
+     baseMonetariaArsB: 24500,
+   },
+   bankRates: [
+     { bank: 'BANCO DE LA NACION ARGENTINA', tna: 37.0, tem: 3.04 },
+     { bank: 'BANCO SANTANDER ARGENTINA', tna: 35.0, tem: 2.88 },
+     { bank: 'BANCO GALICIA Y BUENOS AIRES', tna: 37.5, tem: 3.08 },
+   ],
+ };
+
 export const InstitutionalExportModal: React.FC<InstitutionalExportModalProps> = ({
   isOpen,
   onClose,
@@ -46,50 +70,29 @@ export const InstitutionalExportModal: React.FC<InstitutionalExportModalProps> =
   const [isDownloading, setIsDownloading] = useState<boolean>(false);
 
   useEffect(() => {
-    if (isOpen) {
-      // Fetch dossier data preview
-      fetch('/api/v1/reports/dossier-preview')
-        .then((res) => (res.ok ? res.json() : null))
-        .then((res) => {
-          if (res?.data) {
-            setDossierData(res.data);
-          } else {
-            // Fallback preview
-            setDossierData({
-              title: 'Dossier Ejecutivo de Mercados & Macroeconomía Argentina',
-              generatedAt: new Date().toLocaleString('es-AR'),
-              quotes: [
-                { name: 'Dólar Oficial (BNA)', type: 'oficial', buyPrice: 1063.5, sellPrice: 1065.0, spread: 1.5 },
-                { name: 'Dólar Bolsa (MEP AL30)', type: 'mep', buyPrice: 1199.0, sellPrice: 1205.0, spread: 6.0 },
-                { name: 'Contado con Liquidación', type: 'ccl', buyPrice: 1209.0, sellPrice: 1215.0, spread: 6.0 },
-                { name: 'Dólar Libre (Blue)', type: 'blue', buyPrice: 1195.0, sellPrice: 1220.0, spread: 25.0 },
-                { name: 'Dólar Cripto (USDT)', type: 'cripto', buyPrice: 1203.0, sellPrice: 1212.0, spread: 9.0 },
-              ],
-              macro: {
-                riesgoPais: 505,
-                inflationMonthly: 2.1,
-                reservasUsdM: 30412,
-                baseMonetariaArsB: 24500,
-              },
-              bankRates: [
-                { bank: 'BANCO DE LA NACION ARGENTINA', tna: 37.0, tem: 3.04 },
-                { bank: 'BANCO SANTANDER ARGENTINA', tna: 35.0, tem: 2.88 },
-                { bank: 'BANCO GALICIA Y BUENOS AIRES', tna: 37.5, tem: 3.08 },
-              ],
-            });
-          }
-        })
-        .catch(() => {
-          // Fallback graceful
-        });
-    }
+    if (!isOpen) return;
+    let alive = true;
+    const load = async (): Promise<DossierData> => {
+      try {
+        const res = await fetch(API_CONFIG.getEndpoint('/api/v1/reports/dossier-preview'));
+        const json = res.ok ? await res.json() : null;
+        if (json?.data) return json.data;
+      } catch (err) {
+        console.warn('[InstitutionalExportModal] Sin servidor, se usan datos de respaldo:', err);
+      }
+      return { ...FALLBACK_DOSSIER, generatedAt: new Date().toLocaleString('es-AR') };
+    };
+    load().then((data) => alive && setDossierData(data));
+    return () => {
+      alive = false;
+    };
   }, [isOpen]);
 
   if (!isOpen) return null;
 
   const handleDownloadCsv = () => {
     setIsDownloading(true);
-    window.location.href = '/api/v1/reports/export-csv';
+    window.location.href = API_CONFIG.getEndpoint('/api/v1/reports/export-csv');
     setTimeout(() => setIsDownloading(false), 2000);
   };
 
@@ -98,135 +101,131 @@ export const InstitutionalExportModal: React.FC<InstitutionalExportModalProps> =
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="relative w-full max-w-4xl max-h-[92vh] flex flex-col bg-slate-900 border border-gold/40 rounded-2xl shadow-2xl overflow-hidden font-sans">
+    <div className="fixed inset-0 !mt-0 z-[60] flex items-center justify-center p-2 sm:p-4 bg-navy/60 duration-200">
+      <div className="relative w-full max-w-4xl max-h-[92vh] flex flex-col bg-card border border-brand/30 rounded-2xl shadow-pop overflow-hidden">
         
         {/* Top Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-slate-950">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-line bg-card">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-gold/15 text-gold border border-gold/30">
-              <Building size={20} />
-            </div>
             <div>
-              <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
-                Centro de Exportación de Reportes Institucionales
-                <Badge variant="gold" size="sm">RESEARCH</Badge>
+              <h2 className="text-base sm:text-lg font-semibold text-ink flex items-center gap-2">
+                Exportar informe
               </h2>
-              <p className="text-xs text-slate-400">
-                Dossier ejecutivo en PDF imprimible y exportación tabular contable en formato Excel / CSV.
+              <p className="text-xs text-muted">
+                En PDF para imprimir o en CSV para Excel.
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
+            className="p-1.5 rounded-lg text-muted hover:text-ink hover:bg-sunken transition-colors"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Format Selector Bar */}
-        <div className="flex border-b border-white/10 bg-slate-950/80 px-6 py-2.5 gap-3">
+        <div className="flex border-b border-line bg-sunken px-6 py-2.5 gap-3">
           <button
             onClick={() => setActiveFormat('pdf')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
               activeFormat === 'pdf'
-                ? 'bg-gold text-slate-950 shadow-md font-extrabold'
-                : 'text-slate-400 hover:text-white hover:bg-white/5'
+                ? 'bg-brand text-on-brand font-semibold'
+                : 'text-muted hover:text-ink hover:bg-sunken'
             }`}
           >
             <FileText size={16} />
-            Dossier Ejecutivo (PDF / Imprimible)
+            Informe en PDF
           </button>
 
           <button
             onClick={() => setActiveFormat('csv')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
               activeFormat === 'csv'
-                ? 'bg-gold text-slate-950 shadow-md font-extrabold'
-                : 'text-slate-400 hover:text-white hover:bg-white/5'
+                ? 'bg-brand text-on-brand font-semibold'
+                : 'text-muted hover:text-ink hover:bg-sunken'
             }`}
           >
             <FileSpreadsheet size={16} />
-            Libro de Datos (Excel / CSV)
+            Datos en CSV
           </button>
         </div>
 
         {/* Modal Scrollable Body */}
-        <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6 bg-slate-900 text-slate-200">
+        <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6 bg-canvas text-ink">
           {activeFormat === 'pdf' && (
             <div className="space-y-6">
               {/* Printable Dossier Preview Card */}
               <div
                 id="printable-dossier"
-                className="bg-white text-slate-900 p-6 sm:p-8 rounded-xl shadow-lg border border-slate-300 space-y-6 print:m-0 print:p-0 print:shadow-none"
+                className="bg-card text-ink p-6 sm:p-8 rounded-xl border border-line space-y-6 print:m-0 print:p-0"
               >
                 {/* Dossier Header */}
-                <div className="border-b-2 border-amber-600 pb-4 flex justify-between items-start">
+                <div className="border-b-2 border-line pb-4 flex justify-between items-start">
                   <div>
-                    <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-                      PESO ARGENTINO <span className="text-amber-600 font-light">INTELLIGENCE</span>
+                    <h1 className="text-xl sm:text-2xl font-semibold text-ink">
+                      Peso Argentino
                     </h1>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Dossier Ejecutivo de Mercados, Curva de Tasas y Variables Monetarias
+                    <p className="text-xs text-muted mt-0.5">
+                      Informe de mercados, tasas y variables monetarias
                     </p>
                   </div>
-                  <div className="text-right text-xs text-slate-500 font-mono">
+                  <div className="text-right text-xs text-muted num">
                     <div>{dossierData?.generatedAt || new Date().toLocaleString('es-AR')}</div>
-                    <div className="text-amber-700 font-bold">Distribución Institucional</div>
+                    <div className="text-muted font-semibold"></div>
                   </div>
                 </div>
 
                 {/* Macro Indicators Row */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
-                    <span className="text-[10px] text-slate-500 uppercase font-mono font-bold block">
-                      Riesgo País EMBI+
+                  <div className="p-3 bg-sunken rounded-lg border border-line">
+                    <span className="text-[11px] text-muted num font-semibold block">
+                      Riesgo país EMBI+
                     </span>
-                    <span className="text-lg font-bold font-mono text-slate-900">
+                    <span className="text-lg font-semibold num text-ink">
                       {dossierData?.macro.riesgoPais} bps
                     </span>
-                    <span className="text-[10px] text-emerald-600 block mt-0.5">J.P. Morgan</span>
+                    <span className="text-[11px] text-brand block mt-0.5">J.P. Morgan</span>
                   </div>
 
-                  <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
-                    <span className="text-[10px] text-slate-500 uppercase font-mono font-bold block">
-                      Inflación IPC Mensual
+                  <div className="p-3 bg-sunken rounded-lg border border-line">
+                    <span className="text-[11px] text-muted num font-semibold block">
+                      Inflación IPC mensual
                     </span>
-                    <span className="text-lg font-bold font-mono text-slate-900">
+                    <span className="text-lg font-semibold num text-ink">
                       {dossierData?.macro.inflationMonthly}% m/m
                     </span>
-                    <span className="text-[10px] text-emerald-600 block mt-0.5">INDEC</span>
+                    <span className="text-[11px] text-brand block mt-0.5">INDEC</span>
                   </div>
 
-                  <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
-                    <span className="text-[10px] text-slate-500 uppercase font-mono font-bold block">
-                      Reservas Internacionales
+                  <div className="p-3 bg-sunken rounded-lg border border-line">
+                    <span className="text-[11px] text-muted num font-semibold block">
+                      Reservas internacionales
                     </span>
-                    <span className="text-lg font-bold font-mono text-slate-900">
+                    <span className="text-lg font-semibold num text-ink">
                       USD {dossierData?.macro.reservasUsdM.toLocaleString('es-AR')} M
                     </span>
-                    <span className="text-[10px] text-sky-600 block mt-0.5">BCRA</span>
+                    <span className="text-[11px] text-brand block mt-0.5">BCRA</span>
                   </div>
 
-                  <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
-                    <span className="text-[10px] text-slate-500 uppercase font-mono font-bold block">
-                      Base Monetaria
+                  <div className="p-3 bg-sunken rounded-lg border border-line">
+                    <span className="text-[11px] text-muted num font-semibold block">
+                      Base monetaria
                     </span>
-                    <span className="text-lg font-bold font-mono text-slate-900">
+                    <span className="text-lg font-semibold num text-ink">
                       ${dossierData?.macro.baseMonetariaArsB.toLocaleString('es-AR')} B
                     </span>
-                    <span className="text-[10px] text-slate-500 block mt-0.5">BCRA</span>
+                    <span className="text-[11px] text-muted block mt-0.5">BCRA</span>
                   </div>
                 </div>
 
                 {/* Quotes Table */}
                 <div className="space-y-2">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 font-mono">
-                    Cierre de Cotizaciones Cambiarias Spot
+                  <h3 className="text-xs font-semibold text-ink num">
+                    Cierre de cotizaciones cambiarias spot
                   </h3>
-                  <table className="w-full text-xs border border-slate-200 rounded-lg overflow-hidden">
-                    <thead className="bg-slate-100 text-slate-600 font-mono text-[11px]">
+                  <table className="w-full text-xs border border-line rounded-lg overflow-hidden">
+                    <thead className="bg-sunken text-muted num text-xs">
                       <tr>
                         <th className="p-2.5 text-left">Divisa</th>
                         <th className="p-2.5 text-right">Compra</th>
@@ -234,18 +233,18 @@ export const InstitutionalExportModal: React.FC<InstitutionalExportModalProps> =
                         <th className="p-2.5 text-right">Spread</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-200">
+                    <tbody className="divide-y divide-line">
                       {dossierData?.quotes.map((q) => (
-                        <tr key={q.type} className="hover:bg-slate-50">
-                          <td className="p-2.5 font-medium text-slate-900">{q.name}</td>
-                          <td className="p-2.5 text-right font-mono text-slate-600">
-                            ${q.buyPrice.toFixed(2)}
+                        <tr key={q.type} className="hover:bg-sunken">
+                          <td className="p-2.5 font-medium text-ink">{q.name}</td>
+                          <td className="p-2.5 text-right num text-muted">
+                            ${fixed(q.buyPrice, 2)}
                           </td>
-                          <td className="p-2.5 text-right font-mono font-bold text-slate-900">
-                            ${q.sellPrice.toFixed(2)}
+                          <td className="p-2.5 text-right num font-semibold text-ink">
+                            ${fixed(q.sellPrice, 2)}
                           </td>
-                          <td className="p-2.5 text-right font-mono text-slate-500">
-                            ${q.spread.toFixed(2)}
+                          <td className="p-2.5 text-right num text-muted">
+                            ${fixed(q.spread, 2)}
                           </td>
                         </tr>
                       ))}
@@ -255,26 +254,26 @@ export const InstitutionalExportModal: React.FC<InstitutionalExportModalProps> =
 
                 {/* Bank Rates Table */}
                 <div className="space-y-2">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 font-mono">
-                    Panel Referencial de Tasas de Plazo Fijo
+                  <h3 className="text-xs font-semibold text-ink num">
+                    Panel referencial de tasas de plazo fijo
                   </h3>
-                  <table className="w-full text-xs border border-slate-200 rounded-lg overflow-hidden">
-                    <thead className="bg-slate-100 text-slate-600 font-mono text-[11px]">
+                  <table className="w-full text-xs border border-line rounded-lg overflow-hidden">
+                    <thead className="bg-sunken text-muted num text-xs">
                       <tr>
-                        <th className="p-2 text-left">Entidad Bancaria</th>
+                        <th className="p-2 text-left">Entidad bancaria</th>
                         <th className="p-2 text-right">TNA (%)</th>
                         <th className="p-2 text-right">TEM (%)</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-200">
+                    <tbody className="divide-y divide-line">
                       {dossierData?.bankRates.map((b) => (
-                        <tr key={b.bank} className="hover:bg-slate-50">
-                          <td className="p-2 text-slate-800">{b.bank}</td>
-                          <td className="p-2 text-right font-mono font-bold text-slate-900">
-                            {b.tna.toFixed(2)}%
+                        <tr key={b.bank} className="hover:bg-sunken">
+                          <td className="p-2 text-ink">{b.bank}</td>
+                          <td className="p-2 text-right num font-semibold text-ink">
+                            {fixed(b.tna, 2)}%
                           </td>
-                          <td className="p-2 text-right font-mono text-emerald-600 font-medium">
-                            +{b.tem.toFixed(2)}%
+                          <td className="p-2 text-right num text-brand font-medium">
+                            +{fixed(b.tem, 2)}%
                           </td>
                         </tr>
                       ))}
@@ -283,8 +282,8 @@ export const InstitutionalExportModal: React.FC<InstitutionalExportModalProps> =
                 </div>
 
                 {/* Footer compliance */}
-                <div className="pt-4 border-t border-slate-200 text-center text-[10px] text-slate-400">
-                  Documento generado por <strong>Peso Argentino Intelligence</strong>. Fuente de datos: BCRA, BNA, INDEC y BYMA.
+                <div className="pt-4 border-t border-line text-center text-[11px] text-muted">
+                  Documento generado por <strong>Peso Argentino</strong>. Fuente de datos: BCRA, BNA, INDEC y BYMA.
                 </div>
               </div>
             </div>
@@ -292,33 +291,30 @@ export const InstitutionalExportModal: React.FC<InstitutionalExportModalProps> =
 
           {activeFormat === 'csv' && (
             <div className="space-y-6">
-              <div className="p-6 rounded-2xl bg-slate-950/60 border border-white/10 space-y-4">
+              <div className="p-6 rounded-2xl bg-sunken border border-line space-y-4">
                 <div className="flex items-center gap-3">
-                  <div className="p-3 bg-emerald-500/15 text-emerald-400 rounded-xl border border-emerald-500/30">
-                    <FileSpreadsheet size={24} />
-                  </div>
                   <div>
-                    <h3 className="text-base font-bold text-white">
-                      Libro de Datos Financieros & Macroeconómicos
+                    <h3 className="text-base font-semibold text-ink">
+                      Libro de datos financieros y macroeconómicos
                     </h3>
-                    <p className="text-xs text-slate-400">
-                      Estructura tabular contable compatible al 100% con Microsoft Excel, Google Sheets y Bloomberg Terminal.
+                    <p className="text-xs text-muted">
+                      Estructura tabular contable compatible al 100% con microsoft Excel, Google Sheets y Bloomberg Terminal.
                     </p>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-xs">
-                  <div className="p-3 rounded-xl bg-slate-900 border border-white/5 space-y-1">
-                    <span className="text-gold font-bold font-mono block">Hoja 1: Divisas & Brechas</span>
-                    <span className="text-slate-400">Oficial, MEP, CCL, Cripto y Mayorista con timestamps.</span>
+                  <div className="p-3 rounded-xl bg-card border border-line space-y-1">
+                    <span className="text-brand font-semibold num block">Hoja 1: divisas y brechas</span>
+                    <span className="text-muted">Oficial, MEP, CCL, cripto y mayorista con timestamps.</span>
                   </div>
-                  <div className="p-3 rounded-xl bg-slate-900 border border-white/5 space-y-1">
-                    <span className="text-gold font-bold font-mono block">Hoja 2: Variables BCRA</span>
-                    <span className="text-slate-400">Reservas, Base Monetaria, Inflación y Riesgo País.</span>
+                  <div className="p-3 rounded-xl bg-card border border-line space-y-1">
+                    <span className="text-brand font-semibold num block">Hoja 2: variables BCRA</span>
+                    <span className="text-muted">Reservas, base monetaria, inflación y riesgo país.</span>
                   </div>
-                  <div className="p-3 rounded-xl bg-slate-900 border border-white/5 space-y-1">
-                    <span className="text-gold font-bold font-mono block">Hoja 3: Tasas Bancarias</span>
-                    <span className="text-slate-400">32 entidades bancarias con TNA y TEM calculada.</span>
+                  <div className="p-3 rounded-xl bg-card border border-line space-y-1">
+                    <span className="text-brand font-semibold num block">Hoja 3: tasas bancarias</span>
+                    <span className="text-muted">32 entidades bancarias con TNA y TEM calculada.</span>
                   </div>
                 </div>
               </div>
@@ -327,14 +323,14 @@ export const InstitutionalExportModal: React.FC<InstitutionalExportModalProps> =
         </div>
 
         {/* Modal Bottom Action Bar */}
-        <div className="px-6 py-4 border-t border-white/10 bg-slate-950 flex items-center justify-between">
-          <span className="text-xs text-slate-400 hidden sm:inline font-mono">
+        <div className="px-6 py-4 border-t border-line bg-card flex items-center justify-between">
+          <span className="text-xs text-muted hidden sm:inline num">
             Formato activo: {activeFormat === 'pdf' ? 'Dossier PDF Imprimible (A4)' : 'Archivo Tabular CSV (UTF-8)'}
           </span>
           <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
             <button
               onClick={onClose}
-              className="px-4 py-2 text-xs font-sans text-slate-300 hover:text-white transition-colors"
+              className="px-4 py-2 text-xs text-muted hover:text-ink transition-colors"
             >
               Cerrar
             </button>
@@ -342,16 +338,16 @@ export const InstitutionalExportModal: React.FC<InstitutionalExportModalProps> =
             {activeFormat === 'pdf' ? (
               <button
                 onClick={handlePrintDossier}
-                className="flex items-center gap-2 px-5 py-2.5 text-xs font-sans font-extrabold bg-gold hover:bg-gold-light text-slate-950 rounded-xl shadow-lg transition-all transform active:scale-95"
+                className="flex items-center gap-2 px-5 py-2.5 text-xs font-semibold bg-brand hover:bg-brand/90 text-on-brand rounded-xl transition-all transform"
               >
                 <Printer size={15} />
-                Imprimir / Guardar como PDF
+                Imprimir / guardar como PDF
               </button>
             ) : (
               <button
                 onClick={handleDownloadCsv}
                 disabled={isDownloading}
-                className="flex items-center gap-2 px-5 py-2.5 text-xs font-sans font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-xl shadow-lg transition-all transform active:scale-95 disabled:opacity-50"
+                className="flex items-center gap-2 px-5 py-2.5 text-xs font-semibold bg-brand hover:bg-brand/90 text-on-brand rounded-xl transition-all transform disabled:opacity-50"
               >
                 <Download size={15} />
                 {isDownloading ? 'Generando archivo...' : 'Descargar Archivo CSV'}

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
+import { fixed } from '@core/utils/format';
 import { Card } from '@core/ui/components/Card';
 import { Badge } from '@core/ui/components/Badge';
-import { Calculator } from 'lucide-react';
 
 export const RealRateCalculatorCard: React.FC = () => {
   const [tna, setTna] = useState<number>(32.0);
@@ -12,36 +12,33 @@ export const RealRateCalculatorCard: React.FC = () => {
   const realRateAnnualized = (Math.pow(1 + realRateMonthly / 100, 12) - 1) * 100;
 
   return (
-    <Card variant="default" accent="gold" className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-surface-container-highest pb-3">
+    <Card className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-line pb-3">
         <div className="flex items-center gap-2.5">
-          <div className="p-2 bg-primary text-gold rounded-xl shrink-0 shadow-sm">
-            <Calculator size={18} />
-          </div>
           <div>
-            <h2 className="font-h2 text-base sm:text-lg">
-              Simulador de Tasa Real en Pesos (Carry Trade vs Inflación)
+            <h2 className="font-semibold text-base sm:text-lg">
+              Simulador de tasa real en pesos (carry trade vs inflación)
             </h2>
-            <p className="font-subtitle text-xs">
+            <p className="text-muted text-xs">
               Calcula el rendimiento real positivo en moneda local ajustado por el IPC del INDEC
             </p>
           </div>
         </div>
 
-        <Badge variant={realRateMonthly >= 0 ? 'bullish' : 'bearish'} size="sm">
-          {realRateMonthly >= 0 ? 'TASA REAL POSITIVA' : 'TASA REAL NEGATIVA'}
+        <Badge variant={realRateMonthly >= 0 ? 'up' : 'down'}>
+          {realRateMonthly >= 0 ? 'Tasa real positiva' : 'Tasa real negativa'}
         </Badge>
       </div>
 
       {/* Input sliders */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-surface-container-low p-4 sm:p-5 rounded-2xl border border-surface-container-high">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-sunken p-4 sm:p-5 rounded-2xl">
         {/* TNA slider */}
         <div className="space-y-1.5">
           <div className="flex justify-between items-center text-xs">
-            <span className="font-eyebrow">
-              Tasa Nominal Anual (TNA)
+            <span className="label">
+              Tasa nominal anual (TNA)
             </span>
-            <span className="font-mono-tabular font-bold text-primary">{tna.toFixed(1)}% TNA</span>
+            <span className="num font-semibold text-ink">{fixed(tna, 1)}% TNA</span>
           </div>
           <input
             type="range"
@@ -50,21 +47,21 @@ export const RealRateCalculatorCard: React.FC = () => {
             step="0.5"
             value={tna}
             onChange={(e) => setTna(parseFloat(e.target.value))}
-            className="w-full h-2 bg-surface-container-high rounded-full cursor-pointer transition-all"
+            className="w-full h-2 bg-line rounded-full cursor-pointer transition-all"
           />
-          <span className="text-[10px] font-mono text-outline block">
-            Rendimiento mensual bruto (TEM): {temMonthly.toFixed(2)}%
+          <span className="text-[11px] num text-faint block">
+            Rendimiento mensual bruto (TEM): {fixed(temMonthly, 2)}%
           </span>
         </div>
 
         {/* Inflation IPC slider */}
         <div className="space-y-1.5">
           <div className="flex justify-between items-center text-xs">
-            <span className="font-eyebrow">
-              Inflación Mensual Proyectada (IPC)
+            <span className="label">
+              Inflación mensual proyectada (IPC)
             </span>
-            <span className="font-mono-tabular font-bold text-secondary">
-              {inflationMonthly.toFixed(1)}% mensual
+            <span className="num font-semibold text-brand">
+              {fixed(inflationMonthly, 1)}% mensual
             </span>
           </div>
           <input
@@ -74,44 +71,44 @@ export const RealRateCalculatorCard: React.FC = () => {
             step="0.1"
             value={inflationMonthly}
             onChange={(e) => setInflationMonthly(parseFloat(e.target.value))}
-            className="w-full h-2 bg-surface-container-high rounded-full cursor-pointer transition-all"
+            className="w-full h-2 bg-line rounded-full cursor-pointer transition-all"
           />
-          <span className="text-[10px] font-mono text-outline block">
-            Inflación anualizada equivalente: {(Math.pow(1 + inflationMonthly / 100, 12) * 100 - 100).toFixed(1)}%
+          <span className="text-[11px] num text-faint block">
+            Inflación anualizada equivalente: {fixed(Math.pow(1 + inflationMonthly / 100, 12) * 100 - 100, 1)}%
           </span>
         </div>
       </div>
 
       {/* Results grid */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-        <div className="p-4 bg-surface-container-low rounded-2xl border border-surface-container-high hover:-translate-y-1 transition-all duration-200 shadow-soft min-w-0 overflow-hidden">
-          <span className="font-eyebrow block mb-1 truncate">
-            Tasa Efectiva Mensual (TEM)
+        <div className="p-4 bg-sunken rounded-2xl transition-all duration-200 min-w-0 overflow-hidden">
+          <span className="label block mb-1 truncate">
+            Tasa efectiva mensual (TEM)
           </span>
-          <span className="text-base sm:text-lg lg:text-xl font-mono-tabular font-bold text-primary block truncate tracking-tight">
-            +{temMonthly.toFixed(2)}%
+          <span className="text-base sm:text-lg lg:text-xl num font-semibold text-ink block truncate">
+            +{fixed(temMonthly, 2)}%
           </span>
-          <span className="text-[10px] text-outline block mt-0.5 truncate">Rendimiento nominal</span>
+          <span className="text-[11px] text-faint block mt-0.5 truncate">Rendimiento nominal</span>
         </div>
 
-        <div className="p-4 bg-teal-50 dark:bg-teal-950/30 rounded-2xl border border-teal-200 dark:border-teal-800/40 hover:-translate-y-1 transition-all duration-200 shadow-soft min-w-0 overflow-hidden">
-          <span className="font-eyebrow text-bullish-green font-bold block mb-1 truncate">
-            Tasa Real Mensual (ex-post)
+        <div className="p-4 bg-up/10 rounded-2xl border border-up/30 transition-all duration-200 min-w-0 overflow-hidden">
+          <span className="label text-up font-semibold block mb-1 truncate">
+            Tasa real mensual (ex-post)
           </span>
-          <span className="text-base sm:text-lg lg:text-xl font-mono-tabular font-bold text-bullish-green block truncate tracking-tight">
-            {realRateMonthly >= 0 ? `+${realRateMonthly.toFixed(2)}%` : `${realRateMonthly.toFixed(2)}%`}
+          <span className="text-base sm:text-lg lg:text-xl num font-semibold text-up block truncate">
+            {realRateMonthly >= 0 ? `+${fixed(realRateMonthly, 2)}%` : `${fixed(realRateMonthly, 2)}%`}
           </span>
-          <span className="text-[10px] text-teal-700 dark:text-teal-400 block mt-0.5 truncate">Ganancia sobre IPC</span>
+          <span className="text-[11px] text-up block mt-0.5 truncate">Ganancia sobre IPC</span>
         </div>
 
-        <div className="p-4 bg-champagne-light/60 dark:bg-[#131822] rounded-2xl border border-gold/40 hover:-translate-y-1 transition-all duration-200 shadow-soft min-w-0 overflow-hidden">
-          <span className="font-eyebrow text-secondary font-bold block mb-1 truncate">
-            Tasa Real Anualizada
+        <div className="p-4 bg-brand/10 rounded-2xl border border-brand/30 transition-all duration-200 min-w-0 overflow-hidden">
+          <span className="label text-brand font-semibold block mb-1 truncate">
+            Tasa real anualizada
           </span>
-          <span className="text-base sm:text-lg lg:text-xl font-mono-tabular font-bold text-primary block truncate tracking-tight">
-            {realRateAnnualized >= 0 ? `+${realRateAnnualized.toFixed(1)}%` : `${realRateAnnualized.toFixed(1)}%`}
+          <span className="text-base sm:text-lg lg:text-xl num font-semibold text-ink block truncate">
+            {realRateAnnualized >= 0 ? `+${fixed(realRateAnnualized, 1)}%` : `${fixed(realRateAnnualized, 1)}%`}
           </span>
-          <span className="text-[10px] text-secondary block mt-0.5 truncate">Retorno real proyectado</span>
+          <span className="text-[11px] text-brand block mt-0.5 truncate">Retorno real proyectado</span>
         </div>
       </div>
     </Card>

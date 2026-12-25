@@ -1,100 +1,30 @@
 import React from 'react';
 import { BondDetail } from '../domain/BondDetail';
-import { Card } from '@core/ui/components/Card';
-import { Badge } from '@core/ui/components/Badge';
+import { fixed } from '@core/utils/format';
 
 export const BondHeaderMetrics: React.FC<{ bond: BondDetail }> = ({ bond }) => {
+  const metrics = [
+    { label: 'Precio en dólares (MEP)', value: bond.priceMep.format(), note: bond.priceArs.format() },
+    { label: 'TIR anual', value: bond.tir.format({ showSign: false }), note: 'Si se mantiene hasta el vencimiento' },
+    { label: 'Paridad', value: bond.parity.format({ showSign: false }), note: 'Sobre el valor técnico' },
+    { label: 'Duración modificada', value: `${String(bond.modifiedDuration).replace('.', ',')} años`, note: 'Sensibilidad a la tasa' },
+    { label: 'Cupón vigente', value: bond.couponRate.format({ showSign: false }), note: 'Sube por semestre' },
+    { label: 'Vencimiento', value: bond.maturityDate, note: 'Amortización total' },
+    { label: 'Dólar MEP implícito', value: `$ ${fixed(bond.implicitMepDollar, 2)}`, note: `${bond.ticker} contra ${bond.ticker}D` },
+    { label: 'Canje MEP a CCL', value: bond.canjeRatio.format(), note: `CCL implícito $ ${fixed(bond.implicitCclDollar, 2)}` },
+  ];
+
   return (
-    <Card variant="navy" accent="gold" className="text-white space-y-5">
-      {/* Top Details */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="font-h1 text-2xl sm:text-3xl text-white">
-              {bond.ticker}
-            </span>
-            <Badge variant="gold" size="sm">
-              {bond.isin}
-            </Badge>
-            <Badge variant="navy" size="sm">
-              {bond.law}
-            </Badge>
+    <div className="app-card-surface overflow-hidden">
+      <dl className="grid grid-cols-2 xl:grid-cols-4 gap-px bg-line">
+        {metrics.map((m) => (
+          <div key={m.label} className="bg-card p-4 sm:p-5 min-w-0">
+            <dt className="text-[13px] text-muted">{m.label}</dt>
+            <dd className="num mt-1 text-lg sm:text-xl font-semibold">{m.value}</dd>
+            <dd className="num mt-0.5 text-xs text-faint">{m.note}</dd>
           </div>
-          <p className="text-xs sm:text-sm text-slate-300 font-sans mt-1">
-            {bond.name}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="text-right min-w-0">
-            <span className="font-eyebrow text-slate-400 block mb-0.5 truncate">
-              Cotización en MEP
-            </span>
-            <span className="text-xl sm:text-2xl font-mono-tabular font-extrabold text-gold block truncate tracking-tight">
-              {bond.priceMep.format()}
-            </span>
-          </div>
-          <div className="text-right pl-3 border-l border-white/15 min-w-0">
-            <span className="font-eyebrow text-slate-400 block mb-0.5 truncate">
-              Cotización en ARS
-            </span>
-            <span className="text-lg sm:text-xl font-mono-tabular font-bold text-white block truncate tracking-tight">
-              {bond.priceArs.format()}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Grid of Key Sovereign Debt Metrics (2 balanced rows of 3 items) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 gap-3.5">
-        <div className="p-3.5 bg-primary/60 rounded-2xl border border-gold/20 shadow-soft min-w-0 overflow-hidden">
-          <span className="font-eyebrow text-slate-400 block mb-1 truncate">Paridad</span>
-          <span className="text-base sm:text-lg font-mono-tabular font-bold text-gold block truncate tracking-tight">
-            {bond.parity.format({ showSign: false })}
-          </span>
-          <span className="text-[10px] text-slate-400 block mt-0.5 truncate">Sobre V.T.</span>
-        </div>
-
-        <div className="p-3.5 bg-primary/60 rounded-2xl border border-gold/20 shadow-soft min-w-0 overflow-hidden">
-          <span className="font-eyebrow text-slate-400 block mb-1 truncate">TIR Anual</span>
-          <span className="text-base sm:text-lg font-mono-tabular font-bold text-bullish-green bg-teal-950/60 px-1 rounded block truncate tracking-tight">
-            {bond.tir.format({ showSign: false })}
-          </span>
-          <span className="text-[10px] text-slate-400 block mt-0.5 truncate">Tasa Interna Retorno</span>
-        </div>
-
-        <div className="p-3.5 bg-primary/60 rounded-2xl border border-gold/20 shadow-soft min-w-0 overflow-hidden">
-          <span className="font-eyebrow text-slate-400 block mb-1 truncate">Modified Duration</span>
-          <span className="text-base sm:text-lg font-mono-tabular font-bold text-white block truncate tracking-tight">
-            {bond.modifiedDuration} años
-          </span>
-          <span className="text-[10px] text-slate-400 block mt-0.5 truncate">Sensibilidad tasa</span>
-        </div>
-
-        <div className="p-3.5 bg-primary/60 rounded-2xl border border-gold/20 shadow-soft min-w-0 overflow-hidden">
-          <span className="font-eyebrow text-slate-400 block mb-1 truncate">Dólar Implícito MEP</span>
-          <span className="text-base sm:text-lg font-mono-tabular font-bold text-white block truncate tracking-tight">
-            ${bond.implicitMepDollar.toFixed(2)}
-          </span>
-          <span className="text-[10px] text-slate-400 block mt-0.5 truncate">AL30 / AL30D</span>
-        </div>
-
-        <div className="p-3.5 bg-primary/60 rounded-2xl border border-gold/20 shadow-soft min-w-0 overflow-hidden">
-          <span className="font-eyebrow text-slate-400 block mb-1 truncate">Vencimiento</span>
-          <span className="text-sm sm:text-base font-mono-tabular font-bold text-white block truncate tracking-tight">
-            {bond.maturityDate}
-          </span>
-          <span className="text-[10px] text-slate-400 block mt-0.5 truncate">Amortización total</span>
-        </div>
-
-        <div className="p-3.5 bg-primary/60 rounded-2xl border border-gold/20 shadow-soft min-w-0 overflow-hidden">
-          <span className="font-eyebrow text-slate-400 block mb-1 truncate">Cupón Vigente</span>
-          <span className="text-base sm:text-lg font-mono-tabular font-bold text-gold block truncate tracking-tight">
-            {bond.couponRate.format({ showSign: false })}
-          </span>
-          <span className="text-[10px] text-slate-400 block mt-0.5 truncate">Step-up semestral</span>
-        </div>
-      </div>
-    </Card>
+        ))}
+      </dl>
+    </div>
   );
 };

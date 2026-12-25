@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { decimal, fixed } from '@core/utils/format';
 import { Card } from '@core/ui/components/Card';
 import { Badge } from '@core/ui/components/Badge';
 import { Button } from '@core/ui/components/Button';
@@ -256,46 +257,44 @@ export const SovereignBondsCurveView: React.FC<{
     <div className="space-y-6 animate-page-enter">
       {/* Header Banner */}
       <PageHeader
-        title="Curva Soberana de Bonos Hard Dollar (Bonares vs Globales)"
-        subtitle="Estructura temporal de rendimientos (Yield Curve USD) de la deuda soberana argentina. Comparativa directa de curvas de rendimiento entre títulos Ley Local (AL) y Ley Nueva York (GD), paridades y riesgo país implícito."
-        badgeText="DEUDA EN DÓLARES"
-        badgeVariant="emerald"
+        title="Bonos soberanos en dólares"
+        subtitle="Rendimiento por plazo: ley argentina (AL) frente a ley de Nueva York (GD)."
         actions={
-          <div className="p-3 bg-surface-container-low dark:bg-[#131822] rounded-xl border border-surface-container-highest dark:border-[#1E2638] text-right shadow-xs">
-            <div className="text-[10px] font-sans text-outline dark:text-slate-400 uppercase font-semibold">Spread Ley NY vs Arg (30s)</div>
-            <div className="text-lg sm:text-xl font-bold font-sans text-emerald-600 dark:text-emerald-400">+{spreadNYvsArg}% TIR</div>
-            <div className="text-[10px] font-sans text-outline dark:text-slate-400">~120 bps premio ley extranjera</div>
+          <div className="lg:text-right">
+            <p className="label">Diferencia de TIR entre leyes</p>
+            <p className="num text-xl font-semibold">+{decimal(spreadNYvsArg)}%</p>
+            <p className="num text-xs text-muted">Premio por ley extranjera, tramo 2030</p>
           </div>
         }
       />
 
       {/* Yield Curve SVG Chart */}
-      <Card variant="default" accent="gold" className="space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-surface-container-highest pb-3">
+      <Card className="space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-line pb-3">
           <div>
-            <h3 className="font-h2 flex items-center gap-2">
-              <TrendingUp size={18} className="text-gold" />
-              Gráfico Dinámico: {metricTitles[metricMode]}
+            <h3 className="font-semibold flex items-center gap-2">
+              <TrendingUp size={18} className="text-brand" />
+              Gráfico dinámico: {metricTitles[metricMode]}
             </h3>
-            <p className="font-subtitle text-xs">
+            <p className="text-muted text-xs">
               Haz clic en cualquier punto para ver el análisis del bono o abrir su calculadora de flujos
             </p>
           </div>
 
           {/* Metric Selector Tabs */}
-          <div className="flex items-center gap-1.5 bg-surface-container-low p-1 rounded-xl border border-surface-container-high shrink-0 overflow-x-auto">
+          <div className="flex items-center gap-1.5 bg-sunken p-1 rounded-xl border border-line shrink-0 overflow-x-auto">
             {[
               { id: 'tir', label: 'TIR en USD (%)' },
               { id: 'parity', label: 'Paridad (%)' },
-              { id: 'currentYield', label: 'Current Yield (%)' },
+              { id: 'currentYield', label: 'Current yield (%)' },
             ].map((m) => (
               <button
                 key={m.id}
                 onClick={() => setMetricMode(m.id as any)}
-                className={`px-3 py-1 text-xs font-sans font-bold rounded-lg transition-all ${
+                className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all ${
                   metricMode === m.id
-                    ? 'bg-primary text-white shadow-sm scale-105'
-                    : 'text-on-surface hover:bg-surface-container'
+                    ? 'bg-brand text-on-brand'
+                    : 'text-ink hover:bg-sunken'
                 }`}
               >
                 {m.label}
@@ -305,10 +304,10 @@ export const SovereignBondsCurveView: React.FC<{
         </div>
 
         {/* SVG Curve Canvas */}
-        <div className="relative overflow-x-auto bg-surface-container-lowest p-3 rounded-2xl border border-surface-container-highest">
+        <div className="relative overflow-x-auto bg-card p-3 rounded-2xl border border-line">
           <svg
             viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-            className="w-full h-64 sm:h-72 select-none overflow-visible"
+            className="min-w-[720px] w-full h-64 sm:h-72 select-none overflow-visible"
           >
             {/* Horizontal Grid lines */}
             {[0, 0.25, 0.5, 0.75, 1].map((pct, i) => {
@@ -321,7 +320,7 @@ export const SovereignBondsCurveView: React.FC<{
                     y1={yVal}
                     x2={svgWidth - padRight}
                     y2={yVal}
-                    stroke="#E2E8F0"
+                    stroke="rgb(var(--line))"
                     strokeDasharray="4 4"
                     strokeWidth="1"
                   />
@@ -329,9 +328,9 @@ export const SovereignBondsCurveView: React.FC<{
                     x={padLeft - 10}
                     y={yVal + 4}
                     textAnchor="end"
-                    className="text-[10px] font-sans fill-slate-400 font-semibold"
+                    className="text-[11px] fill-muted font-semibold"
                   >
-                    {labelVal.toFixed(1)}%
+                    {fixed(labelVal, 1)}%
                   </text>
                 </g>
               );
@@ -347,14 +346,14 @@ export const SovereignBondsCurveView: React.FC<{
                     y1={padTop}
                     x2={xVal}
                     y2={padTop + chartInnerHeight}
-                    stroke="#F1F5F9"
+                    stroke="rgb(var(--line))"
                     strokeWidth="1"
                   />
                   <text
                     x={xVal}
                     y={padTop + chartInnerHeight + 20}
                     textAnchor="middle"
-                    className="text-[10px] font-sans fill-slate-400 font-bold"
+                    className="text-[11px] fill-muted font-semibold"
                   >
                     {yr}
                   </text>
@@ -366,7 +365,7 @@ export const SovereignBondsCurveView: React.FC<{
             <path
               d={bonaresPath}
               fill="none"
-              stroke="#F5BA42"
+              stroke="rgb(var(--brand))"
               strokeWidth="3.5"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -376,7 +375,7 @@ export const SovereignBondsCurveView: React.FC<{
             <path
               d={globalesPath}
               fill="none"
-              stroke="#38BDF8"
+              stroke="rgb(var(--sol))"
               strokeWidth="3.5"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -397,20 +396,20 @@ export const SovereignBondsCurveView: React.FC<{
                     cx={pt.x}
                     cy={pt.y}
                     r={isSelected ? '6.5' : '4.5'}
-                    fill={isSelected ? '#F5BA42' : '#D49B24'}
-                    stroke="#FFFFFF"
+                    fill={isSelected ? 'rgb(var(--brand))' : 'rgb(var(--brand))'}
+                    stroke="rgb(var(--card))"
                     strokeWidth="2"
-                    className="transition-transform group-hover:scale-125"
+                    className="transition-transform"
                   />
                   <text
                     x={pt.x}
                     y={pt.y - 10}
                     textAnchor="middle"
-                    className={`text-[9px] font-mono font-bold ${
-                      isSelected ? 'fill-gold text-xs' : 'fill-primary'
+                    className={`text-[11px] num font-semibold ${
+                      isSelected ? 'fill-brand text-xs' : 'fill-ink'
                     }`}
                   >
-                    {pt.ticker}: {val.toFixed(1)}%
+                    {pt.ticker}: {fixed(val, 1)}%
                   </text>
                 </g>
               );
@@ -430,20 +429,20 @@ export const SovereignBondsCurveView: React.FC<{
                     cx={pt.x}
                     cy={pt.y}
                     r={isSelected ? '6.5' : '4.5'}
-                    fill={isSelected ? '#38BDF8' : '#0284C7'}
-                    stroke="#FFFFFF"
+                    fill={isSelected ? 'rgb(var(--sol))' : 'rgb(var(--sol))'}
+                    stroke="rgb(var(--card))"
                     strokeWidth="2"
-                    className="transition-transform group-hover:scale-125"
+                    className="transition-transform"
                   />
                   <text
                     x={pt.x}
                     y={pt.y + 16}
                     textAnchor="middle"
-                    className={`text-[9px] font-mono font-bold ${
-                      isSelected ? 'fill-blue-600 text-xs' : 'fill-slate-600'
+                    className={`text-[11px] num font-semibold ${
+                      isSelected ? 'fill-brand text-xs' : 'fill-muted'
                     }`}
                   >
-                    {pt.ticker}: {val.toFixed(1)}%
+                    {pt.ticker}: {fixed(val, 1)}%
                   </text>
                 </g>
               );
@@ -452,64 +451,64 @@ export const SovereignBondsCurveView: React.FC<{
         </div>
 
         {/* Legend */}
-        <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-sans pt-1 border-t border-surface-container-highest">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs pt-1 border-t border-line">
           <div className="flex items-center gap-4">
-            <span className="flex items-center gap-1.5 text-on-surface">
-              <span className="w-3 h-3 rounded-full bg-[#F5BA42] inline-block"></span>
-              <strong>Curva Bonares (Ley Argentina AL)</strong>
+            <span className="flex items-center gap-1.5 text-ink">
+              <span className="w-3 h-3 rounded-full bg-card inline-block"></span>
+              <strong>Curva Bonares (ley Argentina AL)</strong>
             </span>
-            <span className="flex items-center gap-1.5 text-on-surface">
-              <span className="w-3 h-3 rounded-full bg-[#38BDF8] inline-block"></span>
-              <strong>Curva Globales (Ley Nueva York GD)</strong>
+            <span className="flex items-center gap-1.5 text-ink">
+              <span className="w-3 h-3 rounded-full bg-card inline-block"></span>
+              <strong>Curva Globales (ley Nueva York GD)</strong>
             </span>
           </div>
 
-          <div className="text-on-surface-variant text-xs">
+          <div className="text-muted text-xs">
             * Curva invertida en tramo corto reflejando compresión de riesgo y pago de cupones 2025.
           </div>
         </div>
       </Card>
 
-      {/* Selected Bond Technical Sheet & Action */}
+      {/* Selected Bond Technical Sheet y Action */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-1 bg-white p-5 rounded-2xl border border-surface-container-highest shadow-tactile space-y-4">
-          <div className="flex items-center justify-between border-b border-surface-container-highest pb-3">
+        <div className="lg:col-span-1 bg-card p-5 rounded-2xl border border-line space-y-4">
+          <div className="flex items-center justify-between border-b border-line pb-3">
             <div>
               <div className="flex items-center gap-2">
-                <h4 className="font-sans font-bold text-base text-primary">
+                <h4 className="font-semibold text-base text-ink">
                   {selectedBond.ticker}
                 </h4>
-                <Badge variant={selectedBond.legislation === 'NEW_YORK' ? 'navy' : 'neutral'} size="sm">
+                <Badge variant={selectedBond.legislation === 'NEW_YORK' ? 'neutral' : 'neutral'}>
                   {selectedBond.legislation === 'NEW_YORK' ? 'Ley NY' : 'Ley Arg'}
                 </Badge>
               </div>
-              <p className="text-xs font-sans text-on-surface-variant truncate">
+              <p className="text-xs text-muted truncate">
                 {selectedBond.name}
               </p>
             </div>
 
-            <Badge variant="gold" size="sm">
+            <Badge variant="brand">
               USD {selectedBond.lastPrice}
             </Badge>
           </div>
 
           <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-2 text-xs font-sans">
-              <div className="p-2.5 bg-surface-container-low rounded-xl">
-                <span className="text-[10px] font-mono text-outline block">TIR Anual USD</span>
-                <span className="text-base font-bold font-mono text-gold">{selectedBond.tir}%</span>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="p-2.5 bg-sunken rounded-xl">
+                <span className="text-[11px] num text-faint block">TIR anual USD</span>
+                <span className="text-base font-semibold num text-brand">{decimal(selectedBond.tir)}%</span>
               </div>
-              <div className="p-2.5 bg-surface-container-low rounded-xl">
-                <span className="text-[10px] font-mono text-outline block">Paridad</span>
-                <span className="text-base font-bold font-mono text-primary">{selectedBond.parity}%</span>
+              <div className="p-2.5 bg-sunken rounded-xl">
+                <span className="text-[11px] num text-faint block">Paridad</span>
+                <span className="text-base font-semibold num text-ink">{decimal(selectedBond.parity)}%</span>
               </div>
-              <div className="p-2.5 bg-surface-container-low rounded-xl">
-                <span className="text-[10px] font-mono text-outline block">Cupón Anual</span>
-                <span className="text-base font-bold font-mono text-primary">{selectedBond.coupon}%</span>
+              <div className="p-2.5 bg-sunken rounded-xl">
+                <span className="text-[11px] num text-faint block">Cupón anual</span>
+                <span className="text-base font-semibold num text-ink">{decimal(selectedBond.coupon)}%</span>
               </div>
-              <div className="p-2.5 bg-surface-container-low rounded-xl">
-                <span className="text-[10px] font-mono text-outline block">Duración Modificada</span>
-                <span className="text-base font-bold font-mono text-primary">{selectedBond.modifiedDuration} años</span>
+              <div className="p-2.5 bg-sunken rounded-xl">
+                <span className="text-[11px] num text-faint block">Duración modificada</span>
+                <span className="text-base font-semibold num text-ink">{selectedBond.modifiedDuration} años</span>
               </div>
             </div>
 
@@ -521,27 +520,27 @@ export const SovereignBondsCurveView: React.FC<{
                 onClick={() => onSelectBondDetail(selectedBond.ticker.replace('D', ''))}
                 icon={<Calculator size={14} />}
               >
-                Abrir Calculadora de Flujos ({selectedBond.ticker.replace('D', '')})
+                Abrir calculadora de flujos ({selectedBond.ticker.replace('D', '')})
               </Button>
             )}
           </div>
         </div>
 
         {/* Full Table */}
-        <div className="lg:col-span-2 bg-white p-5 rounded-2xl border border-surface-container-highest shadow-tactile space-y-3">
-          <div className="flex items-center justify-between border-b border-surface-container-highest pb-3">
-            <h4 className="font-sans font-bold text-sm text-primary">
-              Comparativa Integral de Bonos Soberanos en Dólares
+        <div className="lg:col-span-2 bg-card p-5 rounded-2xl border border-line space-y-3">
+          <div className="flex items-center justify-between border-b border-line pb-3">
+            <h4 className="font-semibold text-sm text-ink">
+              Comparativa integral de bonos soberanos en dólares
             </h4>
             <div className="flex items-center gap-1">
               {['ALL', 'ARGENTINA', 'NEW_YORK'].map((leg) => (
                 <button
                   key={leg}
                   onClick={() => setSelectedLegislation(leg as any)}
-                  className={`px-2.5 py-1 text-[10px] font-sans font-bold rounded-lg transition-all ${
+                  className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg transition-all ${
                     selectedLegislation === leg
-                      ? 'bg-primary text-white'
-                      : 'bg-surface-container-low text-on-surface hover:bg-surface-container'
+                      ? 'bg-brand text-on-brand'
+                      : 'bg-sunken text-ink hover:bg-sunken'
                   }`}
                 >
                   {leg === 'ALL' ? 'Todos' : leg === 'ARGENTINA' ? 'Ley Arg' : 'Ley NY'}
@@ -551,9 +550,9 @@ export const SovereignBondsCurveView: React.FC<{
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs font-sans">
+            <table className="min-w-[700px] w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-surface-container-highest text-[10px] font-mono uppercase text-outline">
+                <tr className="border-b border-line text-[11px] num text-faint">
                   <th className="pb-2">Ticker</th>
                   <th className="pb-2">Ley</th>
                   <th className="pb-2">Vencimiento</th>
@@ -561,10 +560,10 @@ export const SovereignBondsCurveView: React.FC<{
                   <th className="pb-2">TIR (%)</th>
                   <th className="pb-2">Paridad</th>
                   <th className="pb-2">Cupón</th>
-                  <th className="pb-2">Current Yield</th>
+                  <th className="pb-2">Current yield</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-surface-container-highest/60">
+              <tbody className="divide-y divide-line">
                 {SOVEREIGN_BONDS_DATA.filter((b) => selectedLegislation === 'ALL' || b.legislation === selectedLegislation).map((b) => {
                   const isSel = selectedTicker === b.ticker;
                   return (
@@ -572,21 +571,21 @@ export const SovereignBondsCurveView: React.FC<{
                       key={b.ticker}
                       onClick={() => setSelectedTicker(b.ticker)}
                       className={`cursor-pointer transition-colors ${
-                        isSel ? 'bg-gold/15 font-bold shadow-inner' : 'hover:bg-surface-container-low'
+                        isSel ? 'bg-brand/10 font-semibold' : 'hover:bg-sunken'
                       }`}
                     >
-                      <td className="py-2.5 font-bold text-primary">{b.ticker}</td>
+                      <td className="py-2.5 font-semibold text-ink">{b.ticker}</td>
                       <td className="py-2.5">
-                        <Badge variant={b.legislation === 'NEW_YORK' ? 'navy' : 'neutral'} size="sm">
+                        <Badge variant={b.legislation === 'NEW_YORK' ? 'neutral' : 'neutral'}>
                           {b.legislation === 'NEW_YORK' ? 'NY' : 'Arg'}
                         </Badge>
                       </td>
-                      <td className="py-2.5 font-mono text-on-surface-variant">{b.maturityDate}</td>
-                      <td className="py-2.5 font-mono text-primary">USD {b.lastPrice.toFixed(2)}</td>
-                      <td className="py-2.5 font-mono text-gold font-bold">{b.tir.toFixed(1)}%</td>
-                      <td className="py-2.5 font-mono text-primary">{b.parity.toFixed(1)}%</td>
-                      <td className="py-2.5 font-mono text-on-surface-variant">{b.coupon.toFixed(2)}%</td>
-                      <td className="py-2.5 font-mono text-bullish-green font-bold">{b.currentYield.toFixed(2)}%</td>
+                      <td className="py-2.5 num text-muted">{b.maturityDate}</td>
+                      <td className="py-2.5 num text-ink">USD {fixed(b.lastPrice, 2)}</td>
+                      <td className="py-2.5 num text-brand font-semibold">{fixed(b.tir, 1)}%</td>
+                      <td className="py-2.5 num text-ink">{fixed(b.parity, 1)}%</td>
+                      <td className="py-2.5 num text-muted">{fixed(b.coupon, 2)}%</td>
+                      <td className="py-2.5 num text-up font-semibold">{fixed(b.currentYield, 2)}%</td>
                     </tr>
                   );
                 })}

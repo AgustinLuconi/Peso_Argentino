@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { LiveTickerTape } from '../components/LiveTickerTape';
 import { Navbar } from './Navbar';
 import { SidebarNavigation, NavigationFeatureId } from './SidebarNavigation';
+import { MobileTabBar } from './MobileTabBar';
 import { Footer } from './Footer';
 
 export interface MainLayoutProps {
@@ -9,9 +10,9 @@ export interface MainLayoutProps {
   activeFeature: NavigationFeatureId;
   activeSubItem?: string | null;
   onSelectFeature: (featureId: NavigationFeatureId, subItemId?: string) => void;
-  onRefreshData?: () => void;
-  isRefreshing?: boolean;
-  activeFeatureTitle?: string;
+  onRefreshData: () => void;
+  isRefreshing: boolean;
+  refreshVersion: number;
   onSearchClick?: () => void;
   onOpenShortcuts?: () => void;
 }
@@ -22,47 +23,44 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
   activeSubItem,
   onSelectFeature,
   onRefreshData,
-  isRefreshing = false,
-  activeFeatureTitle,
+  isRefreshing,
+  refreshVersion,
   onSearchClick,
   onOpenShortcuts,
 }) => {
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   return (
-    <div className="min-h-screen bg-surface flex flex-col selection:bg-emerald-500/20 selection:text-emerald-500">
-      {/* Top Navbar */}
-      <Navbar
-        onToggleSidebar={() => setIsSidebarOpen((prev) => !prev)}
-        onRefreshData={onRefreshData}
-        isRefreshing={isRefreshing}
-        activeFeatureTitle={activeFeatureTitle}
-        onSearchClick={onSearchClick}
-        onOpenShortcuts={onOpenShortcuts}
+    <div className="min-h-dvh lg:flex">
+      <SidebarNavigation
+        activeFeature={activeFeature}
+        activeSubItem={activeSubItem}
+        onSelectFeature={onSelectFeature}
+        isOpen={isMenuOpen}
+        onClose={() => setIsMenuOpen(false)}
       />
 
-      {/* Live Financial Ticker Tape immediately below Navbar */}
-      <LiveTickerTape />
+      <div className="flex-1 min-w-0 flex flex-col">
+        <div className="sticky top-0 z-20">
+          <Navbar
+            onRefreshData={onRefreshData}
+            isRefreshing={isRefreshing}
+            onSearchClick={onSearchClick}
+            onOpenShortcuts={onOpenShortcuts}
+          />
+        </div>
+        <LiveTickerTape refreshVersion={refreshVersion} />
 
-      {/* Fluid Layout Container that leverages maximum available screen space */}
-      <div className="flex-1 w-full max-w-[2400px] mx-auto px-3 sm:px-5 lg:px-6 2xl:px-8 3xl:px-10 py-4 sm:py-6 flex gap-4 lg:gap-6">
-        {/* Sidebar */}
-        <SidebarNavigation
-          activeFeature={activeFeature}
-          activeSubItem={activeSubItem}
-          onSelectFeature={onSelectFeature}
-          isOpen={isSidebarOpen}
-          onClose={() => setIsSidebarOpen(false)}
-        />
+        <main className="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">{children}</main>
 
-        {/* Content Area */}
-        <main className="flex-1 min-w-0 flex flex-col gap-5 sm:gap-6">
-          {children}
-        </main>
+        <Footer />
       </div>
 
-      {/* Global Footer */}
-      <Footer />
+      <MobileTabBar
+        activeFeature={activeFeature}
+        onSelect={onSelectFeature}
+        onOpenMenu={() => setIsMenuOpen(true)}
+      />
     </div>
   );
 };

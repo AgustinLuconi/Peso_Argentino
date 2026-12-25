@@ -1,7 +1,8 @@
 import React from 'react';
 import { Card } from '@core/ui/components/Card';
-import { Badge } from '@core/ui/components/Badge';
-import { Ship, ArrowUpRight, ArrowDownLeft, Scale } from 'lucide-react';
+import { fixed } from '@core/utils/format';
+
+const inBillions = (usd: number) => `US$ ${fixed(usd / 1_000_000_000, 1)} mil M`;
 
 export const TradeBalanceCard: React.FC<{
   tradeSummary: {
@@ -11,64 +12,41 @@ export const TradeBalanceCard: React.FC<{
     period: string;
   };
 }> = ({ tradeSummary }) => {
+  const flows = [
+    { name: 'Exportaciones', note: 'Agro, energía y minería', value: tradeSummary.exportsUsd, bar: 'bg-brand' },
+    { name: 'Importaciones', note: 'Bienes de capital', value: tradeSummary.importsUsd, bar: 'bg-brand/30' },
+  ];
+  const max = Math.max(...flows.map((f) => f.value));
+  const isSurplus = tradeSummary.surplusUsd >= 0;
+
   return (
-    <Card variant="default" accent="none" className="space-y-4">
-      <div className="flex items-center justify-between border-b border-surface-container-highest pb-3">
-        <div className="flex items-center gap-2.5">
-          <div className="p-2 bg-primary text-gold rounded-xl shrink-0 shadow-sm">
-            <Ship size={18} />
-          </div>
-          <div>
-            <h2 className="font-h2 text-sm sm:text-base">
-              Balanza Comercial (INDEC)
-            </h2>
-            <span className="font-subtitle text-xs block">
-              {tradeSummary.period}
-            </span>
-          </div>
-        </div>
-        <Badge variant="bullish" size="sm">
-          SUPERÁVIT
-        </Badge>
+    <Card className="space-y-5">
+      <div>
+        <h2>Balanza comercial</h2>
+        <p className="mt-0.5 text-[13px] text-muted">{tradeSummary.period}, según el INDEC</p>
       </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        {/* Exports */}
-        <div className="p-3.5 bg-surface-container-low rounded-2xl border border-surface-container-high space-y-1 hover:-translate-y-0.5 transition-all shadow-soft min-w-0 overflow-hidden">
-          <div className="flex items-center justify-between text-outline text-[10px] uppercase font-bold">
-            <span className="font-eyebrow">Exportaciones</span>
-            <ArrowUpRight size={13} className="text-bullish-green shrink-0" />
-          </div>
-          <span className="text-base sm:text-lg font-mono-tabular font-extrabold text-primary block truncate tracking-tight">
-            US$ {(tradeSummary.exportsUsd / 1_000_000_000).toFixed(1)} B
-          </span>
-          <span className="text-[10px] text-outline block truncate">Agro, Energía & Minería</span>
-        </div>
-
-        {/* Imports */}
-        <div className="p-3.5 bg-surface-container-low rounded-2xl border border-surface-container-high space-y-1 hover:-translate-y-0.5 transition-all shadow-soft min-w-0 overflow-hidden">
-          <div className="flex items-center justify-between text-outline text-[10px] uppercase font-bold">
-            <span className="font-eyebrow">Importaciones</span>
-            <ArrowDownLeft size={13} className="text-on-surface-variant shrink-0" />
-          </div>
-          <span className="text-base sm:text-lg font-mono-tabular font-extrabold text-primary block truncate tracking-tight">
-            US$ {(tradeSummary.importsUsd / 1_000_000_000).toFixed(1)} B
-          </span>
-          <span className="text-[10px] text-outline block truncate">Bienes de Capital</span>
-        </div>
-
-        {/* Surplus */}
-        <div className="p-3.5 bg-teal-50 dark:bg-teal-950/30 rounded-2xl border border-teal-200 dark:border-teal-800/40 space-y-1 hover:-translate-y-0.5 transition-all shadow-soft min-w-0 overflow-hidden">
-          <div className="flex items-center justify-between text-teal-800 dark:text-teal-400 text-[10px] uppercase font-bold">
-            <span className="font-eyebrow text-teal-800 dark:text-teal-400">Superávit Neto</span>
-            <Scale size={13} className="text-bullish-green shrink-0" />
-          </div>
-          <span className="text-base sm:text-lg font-mono-tabular font-extrabold text-bullish-green block truncate tracking-tight">
-            +US$ {(tradeSummary.surplusUsd / 1_000_000_000).toFixed(1)} B
-          </span>
-          <span className="text-[10px] text-teal-700 dark:text-teal-400 block truncate">Saldo a favor</span>
-        </div>
+      <div>
+        <p className="label">{isSurplus ? 'Superávit' : 'Déficit'}</p>
+        <p className={`num text-2xl font-semibold ${isSurplus ? 'text-up' : 'text-down'}`}>
+          {inBillions(Math.abs(tradeSummary.surplusUsd))}
+        </p>
       </div>
+      <dl className="space-y-4">
+        {flows.map((f) => (
+          <div key={f.name}>
+            <dt className="flex items-baseline justify-between gap-3 text-sm">
+              {f.name}
+              <span className="num font-semibold">{inBillions(f.value)}</span>
+            </dt>
+            <dd>
+              <span className="mt-1.5 block h-2 rounded-full bg-sunken overflow-hidden">
+                <span className={`block h-full rounded-full grow-x ${f.bar}`} style={{ width: `${(f.value / max) * 100}%` }} />
+              </span>
+              <span className="mt-1 block text-xs text-faint">{f.note}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
     </Card>
   );
 };

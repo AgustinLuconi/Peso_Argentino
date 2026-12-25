@@ -1,28 +1,54 @@
-import React, { useState } from 'react';
-import {
-  ArrowRightLeft,
-  TrendingUp,
-  Coins,
-  Building,
-} from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { decimal, fixed } from '@core/utils/format';
 import { Card } from '@core/ui/components/Card';
 import { Badge } from '@core/ui/components/Badge';
+import { Segmented } from '@core/ui/components/Segmented';
+import { DolarApiQuoteRepository } from '@features/dashboard/infrastructure/DolarApiQuoteRepository';
 import { CurrencyType, CurrencyPricePoint } from '../domain/ArbitrageModels';
 import { ArbitrageCalculator } from '../application/ArbitrageCalculator';
 
+type BaseCurrency = Extract<CurrencyType, 'oficial' | 'mep' | 'ccl'>;
+
+const BASE_NAMES: Readonly<Record<BaseCurrency, string>> = { oficial: 'oficial', mep: 'MEP', ccl: 'CCL' };
+
+const BASES = [
+  { id: 'oficial', label: 'Oficial' },
+  { id: 'mep', label: 'MEP' },
+  { id: 'ccl', label: 'CCL' },
+] as const;
+
+/** Respaldo hasta que llegan las cotizaciones. */
+const REFERENCE_PRICES: readonly CurrencyPricePoint[] = [
+  { code: 'oficial', label: 'Dólar oficial', buyPrice: 1028.5, sellPrice: 1068.5 },
+  { code: 'blue', label: 'Dólar blue', buyPrice: 1200, sellPrice: 1220 },
+  { code: 'mep', label: 'Dólar MEP', buyPrice: 1188.2, sellPrice: 1192.4 },
+  { code: 'ccl', label: 'Contado con liqui', buyPrice: 1212, sellPrice: 1218.9 },
+  { code: 'cripto', label: 'Dólar cripto', buyPrice: 1210.5, sellPrice: 1215 },
+];
+
 export const ArbitrageCalculatorView: React.FC = () => {
-  // Cotizaciones de referencia en vivo
-  const [prices] = useState<readonly CurrencyPricePoint[]>([
-    { code: 'oficial', label: 'Oficial Mayorista', buyPrice: 1063.5, sellPrice: 1065.0 },
-    { code: 'blue', label: 'Dólar Blue (Libre)', buyPrice: 1195.0, sellPrice: 1220.0 },
-    { code: 'mep', label: 'Dólar MEP (AL30)', buyPrice: 1199.0, sellPrice: 1205.0 },
-    { code: 'ccl', label: 'Contado con Liquidación (CCL)', buyPrice: 1209.0, sellPrice: 1215.0 },
-    { code: 'cripto', label: 'Dólar Cripto (USDT)', buyPrice: 1203.0, sellPrice: 1212.0 },
-  ]);
+  const [prices, setPrices] = useState<readonly CurrencyPricePoint[]>(REFERENCE_PRICES);
 
-  const [baseCurrency, setBaseCurrency] = useState<CurrencyType>('oficial');
+  // Reemplaza los precios de referencia por la última cotización disponible
+  useEffect(() => {
+    let alive = true;
+    new DolarApiQuoteRepository().getDashboardMetrics().then(({ quotes }) => {
+      if (!alive) return;
+      setPrices((prev) =>
+        prev.map((p) => {
+          const quote = quotes.find((q) => q.type === p.code);
+          return quote ? { ...p, buyPrice: quote.buyPrice.amount, sellPrice: quote.sellPrice.amount } : p;
+        })
+      );
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
-  // Estado del Simulador de Canje / Cable (MEP ➔ CCL)
+  const [baseCurrency, setBaseCurrency] = useState<BaseCurrency>('oficial');
+
+  // Estado del Simulador de Canje / Cable (MEP CCL)
   const [initialMepUsd, setInitialMepUsd] = useState<number>(10000);
   const [alycCommission, setAlycCommission] = useState<number>(0.5);
 
@@ -53,49 +79,12 @@ export const ArbitrageCalculatorView: React.FC = () => {
   });
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
-      {/* Header Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 rounded-2xl bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 border border-gold/30 shadow-xl">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-gold/15 text-gold border border-gold/30 shadow-sm">
-            <ArrowRightLeft size={24} />
-          </div>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight flex items-center gap-2">
-              Calculadora de Arbitraje & Brechas Cambiarias
-              <Badge variant="gold" size="sm">EN VIVO</Badge>
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-300">
-              Matriz de brechas relativas, costo de canje cable y arbitraje cruzado entre cotizaciones oficiales y libres.
-            </p>
-          </div>
-        </div>
-
-        {/* Base Currency Selector */}
-        <div className="flex items-center gap-2 bg-slate-950/70 p-1.5 rounded-xl border border-white/10 self-start md:self-auto">
-          <span className="text-xs text-slate-400 pl-2 font-mono">Base:</span>
-          {(['oficial', 'mep', 'ccl'] as const).map((curr) => (
-            <button
-              key={curr}
-              onClick={() => setBaseCurrency(curr)}
-              className={`px-3 py-1.5 text-xs font-bold rounded-lg uppercase tracking-wider transition-all ${
-                baseCurrency === curr
-                  ? 'bg-gold text-slate-950 shadow-md font-extrabold'
-                  : 'text-slate-400 hover:text-white hover:bg-white/5'
-              }`}
-            >
-              {curr}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Cross-Spread Matrix Cards */}
+    <div className="space-y-6 duration-200">
       <div className="space-y-3">
-        <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400 font-mono flex items-center gap-2">
-          <TrendingUp size={16} className="text-gold" />
-          Brechas Relativas vs Dólar {baseCurrency.toUpperCase()}
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2>Brecha contra el {BASE_NAMES[baseCurrency]}</h2>
+          <Segmented options={BASES} value={baseCurrency} onChange={setBaseCurrency} label="Dólar de base" />
+        </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {crossSpreads.map((spread) => {
@@ -103,24 +92,23 @@ export const ArbitrageCalculatorView: React.FC = () => {
             return (
               <Card
                 key={spread.toCode}
-                variant="default"
-                className="p-4 bg-surface-container-low border border-surface-container-high hover:-translate-y-1 transition-all duration-200 shadow-soft"
+                className="p-4 sm:p-5"
               >
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-slate-400 font-mono uppercase">
+                  <span className="text-xs font-semibold text-muted num">
                     {spread.toLabel}
                   </span>
-                  <Badge variant={isPositive ? 'bullish' : 'bearish'} size="sm">
-                    {isPositive ? `+${spread.spreadPercent}%` : `${spread.spreadPercent}%`}
+                  <Badge variant={isPositive ? 'up' : 'down'}>
+                    {isPositive ? `+${decimal(spread.spreadPercent)}%` : `${decimal(spread.spreadPercent)}%`}
                   </Badge>
                 </div>
 
-                <div className="text-xl sm:text-2xl font-bold font-mono-tabular text-primary">
+                <div className="text-xl sm:text-2xl font-semibold num text-ink">
                   ${Math.abs(spread.spreadAmount).toLocaleString('es-AR', { minimumFractionDigits: 2 })}
                 </div>
 
-                <div className="text-[11px] text-outline mt-1 font-mono">
-                  Diferencial vs {baseCurrency.toUpperCase()}
+                <div className="text-xs text-faint mt-1 num">
+                  Diferencial vs {BASE_NAMES[baseCurrency]}
                 </div>
               </Card>
             );
@@ -129,34 +117,31 @@ export const ArbitrageCalculatorView: React.FC = () => {
       </div>
 
       {/* Simulator 1: Canje / Cable Spread (MEP -> CCL) */}
-      <Card variant="default" accent="gold" className="p-5 sm:p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-surface-container-highest pb-3">
+      <Card className="p-5 sm:p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-line pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-primary text-gold rounded-xl shrink-0 shadow-sm">
-              <Building size={18} />
-            </div>
             <div>
-              <h3 className="font-h2 text-base sm:text-lg">
-                Simulador de Canje Cable (Dólar MEP ➔ Dólar CCL)
+              <h3 className="font-semibold text-base sm:text-lg">
+                Simulador de canje cable de MEP a CCL
               </h3>
-              <p className="font-subtitle text-xs">
-                Transferencia y arbitraje de divisas locales hacia cuentas del exterior (Wall Street / Offshore)
+              <p className="text-muted text-xs">
+                Transferencia y arbitraje de divisas locales hacia cuentas del exterior (Wall Street / offshore)
               </p>
             </div>
           </div>
 
-          <Badge variant="neutral" size="sm">
-            CANJE CABLE: +{cableResult.cableSpreadPercent}%
+          <Badge variant="neutral">
+            Canje: +{decimal(cableResult.cableSpreadPercent)}%
           </Badge>
         </div>
 
         {/* Inputs */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-surface-container-low p-4 sm:p-5 rounded-2xl border border-surface-container-high">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-sunken p-4 sm:p-5 rounded-2xl">
           {/* Amount USD */}
           <div className="space-y-1.5">
             <div className="flex justify-between items-center text-xs">
-              <span className="font-eyebrow">Capital MEP a Transferir (USD)</span>
-              <span className="font-mono-tabular font-bold text-primary">
+              <span className="label">Capital MEP a transferir (USD)</span>
+              <span className="num font-semibold text-ink">
                 USD {initialMepUsd.toLocaleString('es-AR')}
               </span>
             </div>
@@ -167,19 +152,19 @@ export const ArbitrageCalculatorView: React.FC = () => {
               step="1000"
               value={initialMepUsd}
               onChange={(e) => setInitialMepUsd(parseFloat(e.target.value))}
-              className="w-full h-2 bg-surface-container-high rounded-full cursor-pointer transition-all"
+              className="w-full h-2 bg-line rounded-full cursor-pointer transition-all"
             />
-            <span className="text-[10px] font-mono text-outline block">
-              Equivalente en Pesos: ${(initialMepUsd * mepPrice).toLocaleString('es-AR')} ARS
+            <span className="text-[11px] num text-faint block">
+              Equivalente en pesos: ${(initialMepUsd * mepPrice).toLocaleString('es-AR')} ARS
             </span>
           </div>
 
           {/* ALyC Commission */}
           <div className="space-y-1.5">
             <div className="flex justify-between items-center text-xs">
-              <span className="font-eyebrow">Comisión ALyC / Broker</span>
-              <span className="font-mono-tabular font-bold text-secondary">
-                {alycCommission.toFixed(2)}%
+              <span className="label">Comisión ALyC / broker</span>
+              <span className="num font-semibold text-brand">
+                {fixed(alycCommission, 2)}%
               </span>
             </div>
             <input
@@ -189,9 +174,9 @@ export const ArbitrageCalculatorView: React.FC = () => {
               step="0.05"
               value={alycCommission}
               onChange={(e) => setAlycCommission(parseFloat(e.target.value))}
-              className="w-full h-2 bg-surface-container-high rounded-full cursor-pointer transition-all"
+              className="w-full h-2 bg-line rounded-full cursor-pointer transition-all"
             />
-            <span className="text-[10px] font-mono text-outline block">
+            <span className="text-[11px] num text-faint block">
               Comisión calculada: USD {cableResult.totalCommissionUsd.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
             </span>
           </div>
@@ -199,60 +184,57 @@ export const ArbitrageCalculatorView: React.FC = () => {
 
         {/* Results 3-columns */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="p-4 rounded-xl bg-surface-container-low border border-surface-container-high">
-            <span className="font-eyebrow block mb-1">Monto Neto Recibido en CCL</span>
-            <div className="text-xl sm:text-2xl font-bold font-mono-tabular text-emerald-400">
+          <div className="p-4 rounded-xl bg-sunken">
+            <span className="label block mb-1">Monto neto recibido en CCL</span>
+            <div className="text-xl sm:text-2xl font-semibold num text-brand">
               USD {cableResult.netCclReceivedUsd.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
             </div>
-            <span className="text-[10px] text-outline mt-1 block">Acreditado en el exterior</span>
+            <span className="text-[11px] text-faint mt-1 block">Acreditado en el exterior</span>
           </div>
 
-          <div className="p-4 rounded-xl bg-surface-container-low border border-surface-container-high">
-            <span className="font-eyebrow block mb-1">Costo Efectivo del Canje</span>
-            <div className="text-xl sm:text-2xl font-bold font-mono-tabular text-gold">
-              {cableResult.netSpreadPercent}%
+          <div className="p-4 rounded-xl bg-sunken">
+            <span className="label block mb-1">Costo efectivo del canje</span>
+            <div className="text-xl sm:text-2xl font-semibold num text-brand">
+              {decimal(cableResult.netSpreadPercent)}%
             </div>
-            <span className="text-[10px] text-outline mt-1 block">Brecha neta con comisiones</span>
+            <span className="text-[11px] text-faint mt-1 block">Brecha neta con comisiones</span>
           </div>
 
-          <div className="p-4 rounded-xl bg-surface-container-low border border-surface-container-high">
-            <span className="font-eyebrow block mb-1">Tipo de Cambio Implícito</span>
-            <div className="text-xl sm:text-2xl font-bold font-mono-tabular text-primary">
-              ${cableResult.effectiveCostInArsPerCclUsd.toFixed(2)}
+          <div className="p-4 rounded-xl bg-sunken">
+            <span className="label block mb-1">Tipo de cambio implícito</span>
+            <div className="text-xl sm:text-2xl font-semibold num text-ink">
+              ${fixed(cableResult.effectiveCostInArsPerCclUsd, 2)}
             </div>
-            <span className="text-[10px] text-outline mt-1 block">Pesos por cada USD CCL neto</span>
+            <span className="text-[11px] text-faint mt-1 block">Pesos por cada USD CCL neto</span>
           </div>
         </div>
       </Card>
 
       {/* Simulator 2: Arbitraje Cripto (USDT -> MEP) */}
-      <Card variant="default" className="p-5 sm:p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-surface-container-highest pb-3">
+      <Card className="p-5 sm:p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-line pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-primary text-gold rounded-xl shrink-0 shadow-sm">
-              <Coins size={18} />
-            </div>
             <div>
-              <h3 className="font-h2 text-base sm:text-lg">
-                Simulador de Arbitraje Cripto (USDT ➔ Dólar MEP)
+              <h3 className="font-semibold text-base sm:text-lg">
+                Simulador de arbitraje cripto de USDT a MEP
               </h3>
-              <p className="font-subtitle text-xs">
+              <p className="text-muted text-xs">
                 Compra de stablecoins P2P/Exchange y liquidación contra bonos en el mercado bursátil
               </p>
             </div>
           </div>
 
-          <Badge variant={cryptoResult.netProfitArs >= 0 ? 'bullish' : 'bearish'} size="sm">
-            RETORNO: {cryptoResult.netReturnPercent >= 0 ? `+${cryptoResult.netReturnPercent}%` : `${cryptoResult.netReturnPercent}%`}
+          <Badge variant={cryptoResult.netProfitArs >= 0 ? 'up' : 'down'}>
+            Retorno: {cryptoResult.netReturnPercent >= 0 ? `+${decimal(cryptoResult.netReturnPercent)}%` : `${decimal(cryptoResult.netReturnPercent)}%`}
           </Badge>
         </div>
 
         {/* Inputs */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-surface-container-low p-4 sm:p-5 rounded-2xl border border-surface-container-high">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-sunken p-4 sm:p-5 rounded-2xl">
           <div className="space-y-1.5">
             <div className="flex justify-between items-center text-xs">
-              <span className="font-eyebrow">Capital Inicial en Pesos (ARS)</span>
-              <span className="font-mono-tabular font-bold text-primary">
+              <span className="label">Capital inicial en pesos (ARS)</span>
+              <span className="num font-semibold text-ink">
                 ${initialCriptoArs.toLocaleString('es-AR')}
               </span>
             </div>
@@ -263,18 +245,18 @@ export const ArbitrageCalculatorView: React.FC = () => {
               step="50000"
               value={initialCriptoArs}
               onChange={(e) => setInitialCriptoArs(parseFloat(e.target.value))}
-              className="w-full h-2 bg-surface-container-high rounded-full cursor-pointer transition-all"
+              className="w-full h-2 bg-line rounded-full cursor-pointer transition-all"
             />
-            <span className="text-[10px] font-mono text-outline block">
+            <span className="text-[11px] num text-faint block">
               Compra estimada: {cryptoResult.usdtPurchased.toLocaleString('es-AR', { minimumFractionDigits: 2 })} USDT (@ ${usdtPrice})
             </span>
           </div>
 
           <div className="space-y-1.5">
             <div className="flex justify-between items-center text-xs">
-              <span className="font-eyebrow">Fee de Plataforma / Exchange</span>
-              <span className="font-mono-tabular font-bold text-secondary">
-                {cryptoFee.toFixed(2)}%
+              <span className="label">Fee de plataforma / exchange</span>
+              <span className="num font-semibold text-brand">
+                {fixed(cryptoFee, 2)}%
               </span>
             </div>
             <input
@@ -284,9 +266,9 @@ export const ArbitrageCalculatorView: React.FC = () => {
               step="0.05"
               value={cryptoFee}
               onChange={(e) => setCryptoFee(parseFloat(e.target.value))}
-              className="w-full h-2 bg-surface-container-high rounded-full cursor-pointer transition-all"
+              className="w-full h-2 bg-line rounded-full cursor-pointer transition-all"
             />
-            <span className="text-[10px] font-mono text-outline block">
+            <span className="text-[11px] num text-faint block">
               Comisión: ${cryptoResult.feeAmountArs.toLocaleString('es-AR', { minimumFractionDigits: 2 })} ARS
             </span>
           </div>
@@ -294,28 +276,28 @@ export const ArbitrageCalculatorView: React.FC = () => {
 
         {/* Results */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="p-4 rounded-xl bg-surface-container-low border border-surface-container-high">
-            <span className="font-eyebrow block mb-1">Monto Liquidado en MEP</span>
-            <div className="text-xl sm:text-2xl font-bold font-mono-tabular text-primary">
+          <div className="p-4 rounded-xl bg-sunken">
+            <span className="label block mb-1">Monto liquidado en MEP</span>
+            <div className="text-xl sm:text-2xl font-semibold num text-ink">
               ${cryptoResult.netMepArs.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
             </div>
-            <span className="text-[10px] text-outline mt-1 block">Pesos finales acreditados</span>
+            <span className="text-[11px] text-faint mt-1 block">Pesos finales acreditados</span>
           </div>
 
-          <div className="p-4 rounded-xl bg-surface-container-low border border-surface-container-high">
-            <span className="font-eyebrow block mb-1">Ganancia Neta en Pesos</span>
-            <div className={`text-xl sm:text-2xl font-bold font-mono-tabular ${cryptoResult.netProfitArs >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+          <div className="p-4 rounded-xl bg-sunken">
+            <span className="label block mb-1">Ganancia neta en pesos</span>
+            <div className={`text-xl sm:text-2xl font-semibold num ${cryptoResult.netProfitArs >= 0 ? 'text-up' : 'text-down'}`}>
               {cryptoResult.netProfitArs >= 0 ? `+$${cryptoResult.netProfitArs.toLocaleString('es-AR', { minimumFractionDigits: 2 })}` : `-$${Math.abs(cryptoResult.netProfitArs).toLocaleString('es-AR', { minimumFractionDigits: 2 })}`}
             </div>
-            <span className="text-[10px] text-outline mt-1 block">Diferencial neto</span>
+            <span className="text-[11px] text-faint mt-1 block">Diferencial neto</span>
           </div>
 
-          <div className="p-4 rounded-xl bg-surface-container-low border border-surface-container-high">
-            <span className="font-eyebrow block mb-1">Rendimiento Efectivo</span>
-            <div className={`text-xl sm:text-2xl font-bold font-mono-tabular ${cryptoResult.netReturnPercent >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-              {cryptoResult.netReturnPercent >= 0 ? `+${cryptoResult.netReturnPercent}%` : `${cryptoResult.netReturnPercent}%`}
+          <div className="p-4 rounded-xl bg-sunken">
+            <span className="label block mb-1">Rendimiento efectivo</span>
+            <div className={`text-xl sm:text-2xl font-semibold num ${cryptoResult.netReturnPercent >= 0 ? 'text-up' : 'text-down'}`}>
+              {cryptoResult.netReturnPercent >= 0 ? `+${decimal(cryptoResult.netReturnPercent)}%` : `${decimal(cryptoResult.netReturnPercent)}%`}
             </div>
-            <span className="text-[10px] text-outline mt-1 block">Retorno sobre capital invertido</span>
+            <span className="text-[11px] text-faint mt-1 block">Retorno sobre capital invertido</span>
           </div>
         </div>
       </Card>
