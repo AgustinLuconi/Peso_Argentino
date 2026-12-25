@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Loader } from '@core/ui/components/Loader';
 import { BondHeaderMetrics } from './BondHeaderMetrics';
 import { InteractiveYieldCalculator } from './InteractiveYieldCalculator';
 import { CashFlowScheduleTable } from './CashFlowScheduleTable';
@@ -7,7 +8,13 @@ import { GetBondDetailUseCase } from '../application/GetBondDetailUseCase';
 import { BackendBondRepository } from '../infrastructure/BackendBondRepository';
 import { BondDetail } from '../domain/BondDetail';
 import { Button } from '@core/ui/components/Button';
-import { ArrowLeft, RefreshCw } from 'lucide-react';
+import { PageHeader } from '@core/ui/components/PageHeader';
+import { Segmented } from '@core/ui/components/Segmented';
+
+const BONDS = [
+  { id: 'AL30', label: 'AL30, ley argentina' },
+  { id: 'GD30', label: 'GD30, ley de Nueva York' },
+];
 
 export const BondDetailView: React.FC<{
   initialTicker?: string;
@@ -54,67 +61,26 @@ export const BondDetailView: React.FC<{
 
   if (loading || !bond) {
     return (
-      <div className="flex items-center justify-center py-24">
-        <div className="flex flex-col items-center gap-3">
-          <RefreshCw className="animate-spin text-primary" size={28} />
-          <span className="font-eyebrow">
-            Calculando estructura financiera del bono {ticker}...
-          </span>
-        </div>
-      </div>
+      <Loader label={`Calculando estructura financiera del bono ${ticker}`} />
     );
   }
 
   return (
     <div className="space-y-6 animate-page-enter">
-      {/* Navigation & Bond Switcher Bar */}
-      <div className="app-header-banner">
-        <div className="flex items-center gap-3">
-          {onBackToMarkets && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onBackToMarkets}
-              icon={<ArrowLeft size={14} />}
-            >
-              Volver a Mercados
-            </Button>
-          )}
-
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="font-h1 text-xl sm:text-2xl">
-                {bond.ticker} · {bond.name}
-              </h1>
-            </div>
-            <span className="font-subtitle text-xs">
-              ISIN: {bond.isin} · Ley {bond.law} · Emisor: {bond.issuer}
-            </span>
-          </div>
-        </div>
-
-        {/* Quick Ticker Switcher */}
-        <div className="flex items-center gap-2">
-          <span className="font-eyebrow">
-            Comparar Bono:
-          </span>
-          <div className="flex bg-surface-container-low p-1 rounded-xl border border-surface-container-high">
-            {['AL30', 'GD30'].map((t) => (
-              <button
-                key={t}
-                onClick={() => setTicker(t)}
-                className={`px-3.5 py-1 text-xs font-sans font-bold rounded-lg transition-all ${
-                  ticker === t
-                    ? 'bg-primary text-white shadow-sm scale-105'
-                    : 'text-on-surface hover:bg-surface-container'
-                }`}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title={bond.ticker}
+        subtitle={`${bond.name}. Emisor: ${bond.issuer}. ISIN ${bond.isin}.`}
+        actions={
+          <>
+            <Segmented options={BONDS} value={ticker} onChange={setTicker} label="Bono" />
+            {onBackToMarkets && (
+              <Button variant="outline" size="sm" onClick={onBackToMarkets}>
+                Ver todos los bonos
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {/* Primary Quantitative Header Metrics */}
       <BondHeaderMetrics bond={bond} />
@@ -125,11 +91,11 @@ export const BondDetailView: React.FC<{
       </div>
 
       {/* Secondary Analysis Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div id="bond-waterfall-section" className="lg:col-span-1">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 sm:gap-6">
+        <div id="bond-waterfall-section" className="xl:col-span-1 min-w-0">
           <ParitySpreadCard bond={bond} />
         </div>
-        <div id="bond-schedule-section" className="lg:col-span-2">
+        <div id="bond-schedule-section" className="xl:col-span-2 min-w-0">
           <CashFlowScheduleTable cashFlows={bond.cashFlows} />
         </div>
       </div>

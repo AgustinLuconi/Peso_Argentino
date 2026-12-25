@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Loader } from '@core/ui/components/Loader';
 import { BcraBalanceCard } from './BcraBalanceCard';
 import { InterestRatesTable } from './InterestRatesTable';
 import { MacroSeriesComparator } from './MacroSeriesComparator';
@@ -7,17 +8,13 @@ import { CarryTradeSimulator } from './CarryTradeSimulator';
 import { GetInstitutionalStatsUseCase } from '../application/GetInstitutionalStatsUseCase';
 import { BackendInstitutionalStatsRepository } from '../infrastructure/BackendInstitutionalStatsRepository';
 import { InstitutionalStatsDto } from '../application/InstitutionalStatsRepositoryPort';
-import { Button } from '@core/ui/components/Button';
 import { PageHeader } from '@core/ui/components/PageHeader';
-import { smartCache } from '@core/infrastructure/SmartCacheAdapter';
-import { RefreshCw } from 'lucide-react';
 
 export const InstitutionalStatsView: React.FC<{
   activeSubItem?: string | null;
 }> = ({ activeSubItem }) => {
   const [data, setData] = useState<InstitutionalStatsDto | null>(null);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     if (activeSubItem) {
@@ -36,11 +33,8 @@ export const InstitutionalStatsView: React.FC<{
   const repo = new BackendInstitutionalStatsRepository();
   const useCase = new GetInstitutionalStatsUseCase(repo);
 
-  const fetchStats = async (forceRefresh: boolean = false) => {
-    if (forceRefresh) {
-      setRefreshing(true);
-      smartCache.invalidate('institutional_stats_backend');
-    } else if (!data) {
+  const fetchStats = async () => {
+    if (!data) {
       setLoading(true);
     }
 
@@ -53,7 +47,6 @@ export const InstitutionalStatsView: React.FC<{
       console.error('[InstitutionalStatsView] Error fetching institutional stats:', err);
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
   };
 
@@ -63,14 +56,7 @@ export const InstitutionalStatsView: React.FC<{
 
   if (loading || !data) {
     return (
-      <div className="flex items-center justify-center py-24">
-        <div className="flex flex-col items-center gap-3">
-          <RefreshCw className="animate-spin text-primary" size={28} />
-          <span className="font-eyebrow">
-            Cargando estadísticas oficiales del BCRA, INDEC, Argly y ArgentinaDatos...
-          </span>
-        </div>
-      </div>
+      <Loader label="Cargando estadísticas oficiales del BCRA, INDEC, argly y ArgentinaDatos" />
     );
   }
 
@@ -78,18 +64,8 @@ export const InstitutionalStatsView: React.FC<{
     <div className="space-y-6 animate-page-enter">
       {/* Header Banner */}
       <PageHeader
-        title="Estadísticas Institucionales & Banco Central"
-        subtitle="Monitor oficial de agregados monetarios, saneamiento del balance del BCRA, curvas de tasas bancarias en tiempo real y series históricas del INDEC."
-        actions={
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => fetchStats(true)}
-            icon={<RefreshCw size={14} className={refreshing ? 'animate-spin text-primary' : ''} />}
-          >
-            {refreshing ? 'Actualizando...' : 'Actualizar Tasas & Series'}
-          </Button>
-        }
+        title="Banco Central"
+        subtitle="Balance, reservas, agregados monetarios y tasas, con datos del BCRA y el INDEC."
       />
 
       {/* BCRA Balance Consolidated Sheet */}
@@ -107,9 +83,9 @@ export const InstitutionalStatsView: React.FC<{
         <CarryTradeSimulator />
       </div>
 
-      {/* Interest Rates & Trade Balance Grid */}
+      {/* Interest Rates y Trade Balance Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div id="rates-section" className="lg:col-span-2 bg-white p-5 rounded-2xl border border-surface-container-highest shadow-tactile">
+        <div id="rates-section" className="lg:col-span-2 min-w-0">
           <InterestRatesTable rates={data.rates} />
         </div>
         <div className="lg:col-span-1">

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { fixed } from '@core/utils/format';
 import { IntelligenceNews } from '../domain/IntelligenceNews';
 import { Card } from '@core/ui/components/Card';
 import { Badge } from '@core/ui/components/Badge';
@@ -14,9 +15,9 @@ export const NewsCard: React.FC<{
   const [aiClassification, setAiClassification] = useState<LlmClassificationDto | null>(null);
 
   const impactConfig = {
-    critico: { label: 'IMPACTO CRÍTICO', variant: 'navy' as const },
-    alto: { label: 'ALTO IMPACTO', variant: 'gold' as const },
-    moderado: { label: 'MODERADO', variant: 'neutral' as const },
+    critico: { label: 'Impacto crítico', variant: 'down' as const },
+    alto: { label: 'Impacto alto', variant: 'brand' as const },
+    moderado: { label: 'Moderado', variant: 'neutral' as const },
   };
 
   const currentImpact = impactConfig[news.impactLevel];
@@ -64,59 +65,45 @@ export const NewsCard: React.FC<{
 
   return (
     <Card
-      variant="default"
-      accent={news.impactLevel === 'critico' ? 'gold' : 'none'}
       className={`space-y-3.5 transition-all duration-300 ${
-        isExpanded ? 'border-gold shadow-lg' : 'hover:border-gold/60'
+        isExpanded ? 'border-brand' : 'hover:border-brand/30'
       }`}
     >
       {/* Top Metadata */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-surface-container-highest dark:border-[#1a2744] pb-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2.5">
         <div className="flex items-center gap-1.5 flex-wrap">
-          <Badge variant={currentImpact.variant} size="sm">
+          <Badge variant={currentImpact.variant}>
             {currentImpact.label}
           </Badge>
           {news.region && (
-            <span className={`px-2 py-0.5 text-[10px] font-sans font-bold rounded-full flex items-center gap-1 border ${
-              news.region.includes('Estados Unidos')
-                ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20'
-                : news.region.includes('Global')
-                ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20'
-                : 'bg-gold/10 text-gold-dark dark:text-gold border-gold/20'
-            }`}>
-              {news.region}
-            </span>
+            <Badge>{news.region.replace(/[\u{1F1E6}-\u{1FAFF}]/gu, '').trim()}</Badge>
           )}
-          <span className="font-eyebrow text-outline dark:text-slate-300 font-semibold">
+          <span className="label text-faint font-semibold">
             {news.source}
           </span>
-          {aiClassification && (
-            <span className="px-2 py-0.5 text-[10px] font-mono font-bold bg-gold/15 text-gold border border-gold/30 rounded-full flex items-center gap-1">
-              <Sparkles size={11} /> IA 100% GRATIS
-            </span>
-          )}
+          
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5 text-[11px] font-sans text-on-surface-variant">
-            <Clock size={12} className="text-outline" />
+          <div className="flex items-center gap-1.5 text-xs text-muted">
+            <Clock size={12} className="text-faint" />
             <span>{news.publishedAt}</span>
           </div>
 
           <button
             onClick={handleClassifyWithAi}
             disabled={isClassifying}
-            className="px-2.5 py-1 text-[10px] font-sans font-bold text-primary bg-surface-container-low hover:bg-gold/10 hover:text-gold border border-surface-container-high hover:border-gold/40 rounded-lg flex items-center gap-1.5 transition-all shadow-soft"
-            title="Clasificar con motor de Inteligencia Artificial gratuito"
+            className="px-2.5 py-1 text-[11px] font-semibold text-ink bg-sunken hover:bg-brand/10 hover:text-brand border border-line hover:border-brand/30 rounded-lg flex items-center gap-1.5 transition-all"
+            title="Clasificar con motor de inteligencia artificial gratuito"
           >
             {isClassifying ? (
               <>
-                <RefreshCw size={11} className="animate-spin text-gold" />
+                <RefreshCw size={11} className="animate-spin text-brand" />
                 <span>Analizando...</span>
               </>
             ) : (
               <>
-                <Cpu size={11} className="text-gold" />
+                <Cpu size={11} className="text-brand" />
                 <span>Clasificar IA</span>
               </>
             )}
@@ -124,23 +111,23 @@ export const NewsCard: React.FC<{
         </div>
       </div>
 
-      {/* Title & Summary */}
+      {/* Title y Summary */}
       <div>
-        <h3 className="font-sans font-bold text-base sm:text-lg text-primary group-hover:text-gold transition-colors leading-snug">
+        <h3 className="font-semibold text-base sm:text-lg text-ink group-hover:text-brand transition-colors leading-snug">
           {news.title}
         </h3>
-        <p className="font-subtitle text-xs mt-1.5 leading-relaxed">
+        <p className="text-muted text-xs mt-1.5 leading-relaxed">
           {news.summary}
         </p>
       </div>
 
       {/* AI Key Takeaways Bullet Points */}
-      <div className="p-3.5 bg-surface-container-low rounded-2xl border border-surface-container-high space-y-1.5 shadow-soft">
-        <div className="flex items-center gap-1.5 font-eyebrow text-primary">
-          <Sparkles size={13} className="text-gold" />
-          <span>Puntos Clave Macroeconómicos:</span>
+      <div className="p-3.5 bg-sunken rounded-2xl space-y-1.5">
+        <div className="flex items-center gap-1.5 label text-ink">
+          <Sparkles size={13} className="text-brand" />
+          <span>Puntos clave macroeconómicos:</span>
         </div>
-        <ul className="text-xs font-sans text-on-surface space-y-1 pl-3.5 list-disc marker:text-gold">
+        <ul className="text-xs text-ink space-y-1 pl-3.5 list-disc marker:text-brand">
           {news.keyTakeaways.map((point, idx) => (
             <li key={idx} className="leading-snug">
               {point}
@@ -152,15 +139,15 @@ export const NewsCard: React.FC<{
       {/* Expand / Collapse Button for Editorial Deep Dive */}
       <button
         onClick={() => setIsExpanded((prev) => !prev)}
-        className="w-full px-3 py-2 bg-surface-container-low hover:bg-surface-container border border-surface-container-high rounded-xl text-xs font-sans font-bold text-primary flex items-center justify-between transition-colors select-none"
+        className="w-full px-3 py-2 bg-sunken hover:bg-sunken border border-line rounded-xl text-xs font-semibold text-ink flex items-center justify-between transition-colors select-none"
       >
         <div className="flex items-center gap-2">
-          <BookOpen size={14} className="text-gold" />
-          <span>{isExpanded ? 'Ocultar Análisis Extendido' : 'Leer Análisis & Contexto Regulatorio'}</span>
+          <BookOpen size={14} className="text-brand" />
+          <span>{isExpanded ? 'Ocultar Análisis Extendido' : 'Leer Análisis y Contexto Regulatorio'}</span>
         </div>
         <ChevronDown
           size={14}
-          className={`text-gold transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          className={`text-brand transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
             isExpanded ? 'rotate-180' : ''
           }`}
         />
@@ -173,56 +160,56 @@ export const NewsCard: React.FC<{
         }`}
       >
         <div className="accordion-content-inner">
-          <div className="p-4 bg-champagne-light/30 dark:bg-surface-container rounded-2xl border border-gold/40 text-xs font-sans space-y-2.5 shadow-soft my-1">
+          <div className="p-4 bg-brand/10 rounded-2xl border border-brand/30 text-xs space-y-2.5 my-1">
             {aiClassification ? (
               <div className="space-y-3">
-                <div className="flex items-center justify-between pb-2 border-b border-gold/20">
-                  <span className="font-eyebrow text-gold font-bold flex items-center gap-1.5">
-                    <CheckCircle2 size={14} className="text-bullish-green" />
+                <div className="flex items-center justify-between pb-2 border-b border-brand/30">
+                  <span className="label text-brand font-semibold flex items-center gap-1.5">
+                    <CheckCircle2 size={14} className="text-up" />
                     Clasificación IA: {aiClassification.provider}
                   </span>
-                  <span className="font-mono text-[10px] text-outline">
-                    Confianza: {(aiClassification.confidenceScore * 100).toFixed(0)}%
+                  <span className="num text-[11px] text-faint">
+                    Confianza: {fixed(aiClassification.confidenceScore * 100, 0)}%
                   </span>
                 </div>
                 <div className="space-y-1">
-                  <span className="font-eyebrow text-primary block">Resumen Ejecutivo IA:</span>
-                  <p className="text-on-surface leading-relaxed text-xs">{aiClassification.executiveSummary}</p>
+                  <span className="label text-ink block">Resumen ejecutivo IA:</span>
+                  <p className="text-ink leading-relaxed text-xs">{aiClassification.executiveSummary}</p>
                 </div>
-                <div className="space-y-1 pt-1.5 border-t border-gold/20">
-                  <span className="font-eyebrow text-primary block">Canal de Transmisión:</span>
-                  <p className="text-on-surface-variant leading-relaxed text-xs">{aiClassification.transmissionChannel}</p>
+                <div className="space-y-1 pt-1.5 border-t border-brand/30">
+                  <span className="label text-ink block">Canal de transmisión:</span>
+                  <p className="text-muted leading-relaxed text-xs">{aiClassification.transmissionChannel}</p>
                 </div>
-                <div className="space-y-1 pt-1.5 border-t border-gold/20">
-                  <span className="font-eyebrow text-primary block">Consenso de Mercado:</span>
-                  <p className="text-on-surface-variant leading-relaxed text-xs">{aiClassification.marketConsensus}</p>
+                <div className="space-y-1 pt-1.5 border-t border-brand/30">
+                  <span className="label text-ink block">Consenso de Mercado:</span>
+                  <p className="text-muted leading-relaxed text-xs">{aiClassification.marketConsensus}</p>
                 </div>
               </div>
             ) : (
               <>
                 <div className="space-y-1">
-                  <span className="font-eyebrow text-secondary font-bold block">
-                    Marco de Política Económica:
+                  <span className="label text-brand font-semibold block">
+                    Marco de política económica:
                   </span>
-                  <p className="text-on-surface leading-relaxed text-xs">
+                  <p className="text-ink leading-relaxed text-xs">
                     {extended.leadAnalysis}
                   </p>
                 </div>
 
-                <div className="space-y-1 pt-1.5 border-t border-gold/20">
-                  <span className="font-eyebrow text-primary block">
-                    Mecanismo de Transmisión Financiera:
+                <div className="space-y-1 pt-1.5 border-t border-brand/30">
+                  <span className="label text-ink block">
+                    Mecanismo de transmisión financiera:
                   </span>
-                  <p className="text-on-surface-variant leading-relaxed text-xs">
+                  <p className="text-muted leading-relaxed text-xs">
                     {extended.transmissionChannel}
                   </p>
                 </div>
 
-                <div className="space-y-1 pt-1.5 border-t border-gold/20">
-                  <span className="font-eyebrow text-primary block">
-                    Visión de Mesas de Dinero (Consenso):
+                <div className="space-y-1 pt-1.5 border-t border-brand/30">
+                  <span className="label text-ink block">
+                    Visión de mesas de dinero (consenso):
                   </span>
-                  <p className="text-on-surface-variant leading-relaxed text-xs">
+                  <p className="text-muted leading-relaxed text-xs">
                     {extended.marketConsensus}
                   </p>
                 </div>
@@ -232,36 +219,36 @@ export const NewsCard: React.FC<{
         </div>
       </div>
 
-      {/* Footer: Affected Assets & Sentiment */}
-      <div className="pt-2 flex flex-wrap items-center justify-between gap-2 text-xs font-sans">
+      {/* Footer: Affected Assets y Sentiment */}
+      <div className="pt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="font-eyebrow text-[10px]">Activos con impacto:</span>
+          <span className="label text-[11px]">Activos con impacto:</span>
           {(aiClassification ? aiClassification.affectedAssets : news.affectedAssets).map((asset) => (
             <span
               key={asset}
-              className="px-2.5 py-0.5 font-mono-tabular text-[10px] font-bold bg-surface-container text-primary rounded-full border border-surface-container-highest"
+              className="px-2.5 py-0.5 num text-[11px] font-semibold bg-sunken text-ink rounded-full border border-line"
             >
               {asset}
             </span>
           ))}
         </div>
 
-        <span className={`text-[11px] font-sans font-semibold flex items-center gap-1 ${
+        <span className={`text-xs font-semibold flex items-center gap-1 ${
           activeSentiment === 'bullish'
-            ? 'text-bullish-green'
+            ? 'text-up'
             : activeSentiment === 'bearish'
-            ? 'text-bearish-red'
-            : 'text-outline'
+            ? 'text-down'
+            : 'text-faint'
         }`}>
           {activeSentiment === 'bullish' ? (
             <>
               <TrendingUp size={13} />
-              Sesgo Alcista
+              Sesgo alcista
             </>
           ) : (
             <>
               <TrendingDown size={13} />
-              Sesgo Bajista / Neutro
+              Sesgo bajista / neutro
             </>
           )}
         </span>

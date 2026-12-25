@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { NavigationFeatureId } from '@core/ui/layout/SidebarNavigation';
 import { Money, CurrencyCode } from '@core/domain/Money';
+import { defaultStorage } from '@core/infrastructure/LocalStorageAdapter';
+import { smartCache } from '@core/infrastructure/SmartCacheAdapter';
 
 export interface AppContextType {
   activeFeature: NavigationFeatureId;
@@ -12,6 +14,8 @@ export interface AppContextType {
   setSelectedBondTicker: (ticker: string) => void;
   isRefreshing: boolean;
   refreshAllData: () => void;
+  /** Sube en cada actualización manual; las vistas se vuelven a cargar con datos nuevos. */
+  refreshVersion: number;
   isSearchOpen: boolean;
   setIsSearchOpen: (open: boolean) => void;
   isConverterOpen: boolean;
@@ -35,6 +39,14 @@ export interface AppContextType {
   };
 }
 
+const THEME_KEY = 'tema';
+
+const getInitialTheme = (): 'light' | 'dark' => {
+  const saved = defaultStorage.getItem<string>(THEME_KEY);
+  if (saved === 'light' || saved === 'dark') return saved;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+};
+
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -45,7 +57,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
   const [isConverterOpen, setIsConverterOpen] = useState<boolean>(false);
   const [isAiModalOpen, setIsAiModalOpen] = useState<boolean>(false);
-  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [refreshVersion, setRefreshVersion] = useState(0);
+  const [theme, setTheme] = useState<'light' | 'dark'>(getInitialTheme);
 
   // Estado de moneda global (Pesos ARS o Dólares USD)
   const [displayCurrency, setDisplayCurrency] = useState<'ARS' | 'USD'>('ARS');
@@ -54,6 +67,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const navigateTo = (feature: NavigationFeatureId, subItem?: string) => {
     setActiveFeature(feature);
     setActiveSubItem(subItem || null);
+    if (!subItem) window.scrollTo({ top: 0 });
   };
 
   const toggleDisplayCurrency = () => {
@@ -86,28 +100,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [theme]);
 
-  // Global Keyboard Shortcuts (⌘K for search, ⌘J for AI Copilot, ⌘U for Currency toggle)
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') {
-        e.preventDefault();
-        setIsAiModalOpen((prev) => !prev);
-      }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'u') {
-        e.preventDefault();
-        toggleDisplayCurrency();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
-
   const toggleTheme = () => {
-    setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
+    const next = theme === 'light' ? 'dark' : 'light';
+    defaultStorage.setItem(THEME_KEY, next);
+    setTheme(next);
   };
 
   const refreshAllData = () => {
     setIsRefreshing(true);
+    smartCache.clear();
+    setRefreshVersion((v) => v + 1);
     setTimeout(() => {
       setIsRefreshing(false);
     }, 600);
@@ -125,6 +127,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setSelectedBondTicker,
         isRefreshing,
         refreshAllData,
+        refreshVersion,
         isSearchOpen,
         setIsSearchOpen,
         isConverterOpen,

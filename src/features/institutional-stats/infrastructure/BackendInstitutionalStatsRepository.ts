@@ -24,7 +24,6 @@ export class BackendInstitutionalStatsRepository
 
           // Fetch full historical series from Neon Backend API
           const [ratesRes, ipcSeriesRes, reservasSeriesRes, baseMonSeriesRes, balanzaSeriesRes] = await Promise.all([
-            fetch(API_CONFIG.getEndpoint('/api/v1/macro/overview')).catch(() => null),
             fetch(API_CONFIG.getEndpoint('/api/v1/rates/plazos-fijos')).catch(() => null),
             fetch(API_CONFIG.getEndpoint('/api/v1/macro/series/ipc?limit=100')).catch(() => null),
             fetch(API_CONFIG.getEndpoint('/api/v1/macro/series/reservas?limit=100')).catch(() => null),

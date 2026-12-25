@@ -1,4 +1,5 @@
 import React from 'react';
+import { fixed } from '@core/utils/format';
 import { CashFlowItem } from '../domain/BondDetail';
 import { Table, Column } from '@core/ui/components/Table';
 import { Badge } from '@core/ui/components/Badge';
@@ -13,13 +14,13 @@ export const CashFlowScheduleTable: React.FC<{ cashFlows: CashFlowItem[] }> = ({
       accessor: (item) => (
         <div className="flex items-center gap-2">
           {item.status === 'paid' ? (
-            <CheckCircle2 size={14} className="text-bullish-green" />
+            <CheckCircle2 size={14} className="text-up" />
           ) : item.status === 'upcoming' ? (
-            <Clock size={14} className="text-gold" />
+            <Clock size={14} className="text-brand" />
           ) : (
-            <CalendarDays size={14} className="text-outline" />
+            <CalendarDays size={14} className="text-faint" />
           )}
-          <span className="font-mono-tabular font-bold text-xs text-primary">
+          <span className="num font-semibold text-xs text-ink">
             {item.paymentDate}
           </span>
         </div>
@@ -30,40 +31,40 @@ export const CashFlowScheduleTable: React.FC<{ cashFlows: CashFlowItem[] }> = ({
       header: 'Estado',
       accessor: (item) => {
         if (item.status === 'paid') {
-          return <Badge variant="bullish" size="sm">PAGADO</Badge>;
+          return <Badge variant="up">Pagado</Badge>;
         }
         if (item.status === 'upcoming') {
-          return <Badge variant="gold" size="sm">PRÓXIMO</Badge>;
+          return <Badge variant="brand">Próximo</Badge>;
         }
-        return <Badge variant="neutral" size="sm">FUTURO</Badge>;
+        return <Badge variant="neutral">Futuro</Badge>;
       },
       width: '15%',
     },
     {
       header: 'Amortización (V.N. %)',
       accessor: (item) => (
-        <span className="font-mono-tabular text-xs text-on-surface">
-          {item.amortizationPercent > 0 ? `${item.amortizationPercent.toFixed(1)}%` : '-'}
+        <span className="num text-xs text-ink">
+          {item.amortizationPercent > 0 ? `${fixed(item.amortizationPercent, 1)}%` : '-'}
         </span>
       ),
       align: 'right',
       width: '18%',
     },
     {
-      header: 'Renta / Cupón',
+      header: 'Renta / cupón',
       accessor: (item) => (
-        <span className="font-mono-tabular text-xs text-on-surface">
-          US$ {item.interestAmountUsd.toFixed(3)}
+        <span className="num text-xs text-ink">
+          US$ {fixed(item.interestAmountUsd, 3)}
         </span>
       ),
       align: 'right',
       width: '15%',
     },
     {
-      header: 'Flujo Total (x100 V.N.)',
+      header: 'Flujo total (x100 V.N.)',
       accessor: (item) => (
-        <span className="font-mono-tabular font-bold text-xs text-primary">
-          US$ {item.totalCashFlowUsd.toFixed(3)}
+        <span className="num font-semibold text-xs text-ink">
+          US$ {fixed(item.totalCashFlowUsd, 3)}
         </span>
       ),
       align: 'right',
@@ -72,8 +73,8 @@ export const CashFlowScheduleTable: React.FC<{ cashFlows: CashFlowItem[] }> = ({
     {
       header: 'Residual %',
       accessor: (item) => (
-        <span className="font-mono-tabular text-xs text-outline">
-          {item.remainingCapitalPercent.toFixed(1)}%
+        <span className="num text-xs text-faint">
+          {fixed(item.remainingCapitalPercent, 1)}%
         </span>
       ),
       align: 'right',
@@ -83,11 +84,11 @@ export const CashFlowScheduleTable: React.FC<{ cashFlows: CashFlowItem[] }> = ({
 
   return (
     <div className="space-y-3.5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-surface-container-highest pb-3">
-        <h3 className="font-h3 text-base text-primary">
-          Cronograma de Pagos & Flujo de Fondos (Amortización + Renta)
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-line pb-3">
+        <h3 className="font-semibold text-base text-ink">
+          Cronograma de pagos y flujo de fondos (amortización + renta)
         </h3>
-        <span className="font-subtitle text-xs text-on-surface-variant">
+        <span className="text-muted text-xs">
           Valores calculados por cada 100 V.N.
         </span>
       </div>

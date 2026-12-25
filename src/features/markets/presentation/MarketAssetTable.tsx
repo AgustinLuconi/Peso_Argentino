@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { decimal, fixed } from '@core/utils/format';
 import { MarketAsset } from '../domain/MarketAsset';
 import { Table, Column } from '@core/ui/components/Table';
 import { TrendIndicator } from '@core/ui/components/TrendIndicator';
@@ -84,20 +85,20 @@ export const MarketAssetTable: React.FC<MarketAssetTableProps> = ({
 
   const columns: Column<MarketAsset>[] = [
     {
-      header: 'Especie / Ticker',
+      header: 'Especie / ticker',
       accessor: (asset) => (
         <div className="flex flex-col">
           <div className="flex items-center gap-1.5">
-            <span className="font-sans font-bold text-xs sm:text-sm text-primary">
+            <span className="font-semibold text-xs sm:text-sm text-ink">
               {asset.ticker}
             </span>
             {asset.legislation && (
-              <Badge variant={asset.legislation === 'NEW_YORK' ? 'navy' : 'neutral'} size="sm" className="text-[9px]">
+              <Badge variant={asset.legislation === 'NEW_YORK' ? 'neutral' : 'neutral'} className="text-[11px]">
                 {asset.legislation === 'NEW_YORK' ? 'Ley NY' : asset.legislation === 'ARGENTINA' ? 'Ley Arg' : 'Global'}
               </Badge>
             )}
           </div>
-          <span className="text-[11px] font-sans text-on-surface-variant truncate max-w-[220px]">
+          <span className="text-xs text-muted truncate max-w-[220px]">
             {asset.name}
           </span>
         </div>
@@ -105,9 +106,9 @@ export const MarketAssetTable: React.FC<MarketAssetTableProps> = ({
       width: '24%',
     },
     {
-      header: 'Último Precio',
+      header: 'Último precio',
       accessor: (asset) => (
-        <span className="font-mono-tabular font-bold text-xs sm:text-sm text-primary">
+        <span className="num font-semibold text-xs sm:text-sm text-ink">
           {asset.lastPrice.format()}
         </span>
       ),
@@ -125,32 +126,32 @@ export const MarketAssetTable: React.FC<MarketAssetTableProps> = ({
     ...(showBondMetrics
       ? [
           {
-            header: 'TIR / Rendimiento',
+            header: 'TIR / rendimiento',
             accessor: (asset: MarketAsset) => (
-              <span className="font-mono-tabular font-bold text-xs sm:text-sm text-secondary">
-                {asset.tir ? `${asset.tir.value}%` : asset.tna ? `${asset.tna}% TNA` : '-'}
+              <span className="num font-semibold text-xs sm:text-sm text-brand">
+                {asset.tir ? `${decimal(asset.tir.value)}%` : asset.tna ? `${decimal(asset.tna)}% TNA` : '-'}
               </span>
             ),
             align: 'right' as const,
             width: '14%',
           },
           {
-            header: 'Paridad / Duration',
+            header: 'Paridad / duration',
             accessor: (asset: MarketAsset) => (
               <div className="flex flex-col items-end">
                 {asset.paridad ? (
-                  <Badge variant="gold" size="sm">
-                    {asset.paridad.value}% Paridad
+                  <Badge variant="brand">
+                    {decimal(asset.paridad.value)}% Paridad
                   </Badge>
                 ) : asset.tem ? (
-                  <span className="text-xs font-mono font-semibold text-gold">
-                    {asset.tem}% TEM
+                  <span className="text-xs num font-semibold text-brand">
+                    {decimal(asset.tem)}% TEM
                   </span>
                 ) : (
-                  <span className="text-xs text-on-surface-variant">-</span>
+                  <span className="text-xs text-muted">-</span>
                 )}
                 {asset.modifiedDurationYears && (
-                  <span className="text-[10px] text-on-surface-variant">
+                  <span className="text-[11px] text-muted">
                     Dur: {asset.modifiedDurationYears}a
                   </span>
                 )}
@@ -162,23 +163,23 @@ export const MarketAssetTable: React.FC<MarketAssetTableProps> = ({
         ]
       : [
           {
-            header: 'RSI (14 Ruedas)',
+            header: 'RSI (14 ruedas)',
             accessor: (asset: MarketAsset) => {
               const rsi = asset.rsi14 ?? 50;
               return (
                 <div className="flex flex-col items-end">
                   <span
-                    className={`font-mono text-xs font-bold ${
+                    className={`num text-xs font-semibold ${
                       rsi >= 70
-                        ? 'text-bearish-red'
+                        ? 'text-down'
                         : rsi <= 30
-                        ? 'text-bullish-green'
-                        : 'text-primary'
+                        ? 'text-up'
+                        : 'text-ink'
                     }`}
                   >
                     {rsi}
                   </span>
-                  <span className="text-[9px] text-on-surface-variant">
+                  <span className="text-[11px] text-muted">
                     {rsi >= 70 ? 'Sobrecompra' : rsi <= 30 ? 'Sobrevendido' : 'Neutral'}
                   </span>
                 </div>
@@ -188,10 +189,10 @@ export const MarketAssetTable: React.FC<MarketAssetTableProps> = ({
             width: '14%',
           },
           {
-            header: 'Rango 52 Semanas',
+            header: 'Rango 52 semanas',
             accessor: (asset: MarketAsset) => {
               if (!asset.fiftyTwoWeekHigh || !asset.fiftyTwoWeekLow) {
-                return <span className="text-xs text-on-surface-variant">-</span>;
+                return <span className="text-xs text-muted">-</span>;
               }
               const progress = Math.min(
                 100,
@@ -204,11 +205,11 @@ export const MarketAssetTable: React.FC<MarketAssetTableProps> = ({
               );
               return (
                 <div className="w-24 ml-auto flex flex-col items-end gap-1">
-                  <div className="w-full bg-surface-container-highest h-1.5 rounded-full overflow-hidden">
-                    <div className="bg-gold h-full rounded-full" style={{ width: `${progress}%` }} />
+                  <div className="w-full bg-line h-1.5 rounded-full overflow-hidden">
+                    <div className="bg-brand h-full rounded-full" style={{ width: `${progress}%` }} />
                   </div>
-                  <span className="text-[9px] font-mono text-on-surface-variant">
-                    Min ${asset.fiftyTwoWeekLow.toFixed(0)} - Max ${asset.fiftyTwoWeekHigh.toFixed(0)}
+                  <span className="text-[11px] num text-muted">
+                    Min ${fixed(asset.fiftyTwoWeekLow, 0)} - Max ${fixed(asset.fiftyTwoWeekHigh, 0)}
                   </span>
                 </div>
               );
@@ -230,9 +231,9 @@ export const MarketAssetTable: React.FC<MarketAssetTableProps> = ({
                 onOpenAnalysis(asset.ticker);
               }
             }}
-            icon={<BarChart2 size={13} className="text-primary hover:text-gold" />}
-            title="Ver Análisis Cuantitativo & Fundamental"
-            className="px-2 py-1 h-7 text-[11px]"
+            icon={<BarChart2 size={13} className="text-ink hover:text-brand" />}
+            title="Ver análisis cuantitativo y fundamental"
+            className="px-2 py-1 h-7 text-xs"
           >
             Análisis
           </Button>
@@ -245,39 +246,39 @@ export const MarketAssetTable: React.FC<MarketAssetTableProps> = ({
 
   return (
     <div className="space-y-3">
-      {/* Search & Quick Sort Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs font-sans text-on-surface-variant px-1 pb-1">
+      {/* Search y Quick Sort Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-muted px-1 pb-1">
         {/* Search input */}
         <div className="relative max-w-xs w-full">
-          <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-outline" />
+          <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Filtrar por ticker o nombre..."
-            className="w-full pl-8 pr-3 py-1.5 bg-surface-container-low border border-surface-container-highest rounded-xl text-xs font-sans text-on-surface placeholder:text-outline focus:outline-none focus:border-gold transition-colors"
+            className="w-full pl-8 pr-3 py-1.5 bg-sunken border border-line rounded-xl text-xs text-ink placeholder:text-faint focus:outline-none focus:border-brand transition-colors"
           />
         </div>
 
         {/* Sort Buttons */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-          <span className="font-eyebrow text-outline shrink-0">Ordenar:</span>
+          <span className="label text-faint shrink-0">Ordenar:</span>
           <button
             onClick={() => handleSort('variation24h')}
-            className={`px-2.5 py-1 rounded-xl text-[10px] font-mono-tabular font-semibold border shrink-0 transition-all ${
+            className={`px-2.5 py-1 rounded-xl text-[11px] num font-semibold border shrink-0 transition-all ${
               sortField === 'variation24h'
-                ? 'bg-primary text-white border-primary shadow-soft'
-                : 'bg-surface-container text-on-surface hover:bg-surface-container-high border-surface-container-highest'
+                ? 'bg-brand text-on-brand border-ink'
+                : 'bg-sunken text-ink hover:bg-line border-line'
             }`}
           >
-            Mayor Var 24h {sortField === 'variation24h' && (sortOrder === 'desc' ? '↓' : '↑')}
+            Mayor var 24h {sortField === 'variation24h' && (sortOrder === 'desc' ? '↓' : '↑')}
           </button>
           <button
             onClick={() => handleSort('lastPrice')}
-            className={`px-2.5 py-1 rounded-xl text-[10px] font-mono-tabular font-semibold border shrink-0 transition-all ${
+            className={`px-2.5 py-1 rounded-xl text-[11px] num font-semibold border shrink-0 transition-all ${
               sortField === 'lastPrice'
-                ? 'bg-primary text-white border-primary shadow-soft'
-                : 'bg-surface-container text-on-surface hover:bg-surface-container-high border-surface-container-highest'
+                ? 'bg-brand text-on-brand border-ink'
+                : 'bg-sunken text-ink hover:bg-line border-line'
             }`}
           >
             Precio {sortField === 'lastPrice' && (sortOrder === 'desc' ? '↓' : '↑')}
@@ -285,10 +286,10 @@ export const MarketAssetTable: React.FC<MarketAssetTableProps> = ({
           {showBondMetrics && (
             <button
               onClick={() => handleSort('tir')}
-              className={`px-2.5 py-1 rounded-xl text-[10px] font-mono-tabular font-semibold border shrink-0 transition-all ${
+              className={`px-2.5 py-1 rounded-xl text-[11px] num font-semibold border shrink-0 transition-all ${
                 sortField === 'tir'
-                  ? 'bg-primary text-white border-primary shadow-soft'
-                  : 'bg-surface-container text-on-surface hover:bg-surface-container-high border-surface-container-highest'
+                  ? 'bg-brand text-on-brand border-ink'
+                  : 'bg-sunken text-ink hover:bg-line border-line'
               }`}
             >
               Mayor TIR {sortField === 'tir' && (sortOrder === 'desc' ? '↓' : '↑')}
@@ -298,7 +299,7 @@ export const MarketAssetTable: React.FC<MarketAssetTableProps> = ({
       </div>
 
       <Table
-        title="Cotizaciones de Mercado en Vivo"
+        title="Cotizaciones de Mercado en vivo"
         exportable="cotizaciones_mercado_byma"
         columns={columns}
         data={sortedAssets}

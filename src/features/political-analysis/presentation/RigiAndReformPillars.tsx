@@ -1,4 +1,5 @@
 import React from 'react';
+import { fixed } from '@core/utils/format';
 import { RigiProjectSummary } from '../application/PoliticalRepositoryPort';
 import { Card } from '@core/ui/components/Card';
 import { Badge } from '@core/ui/components/Badge';
@@ -11,44 +12,44 @@ export const RigiAndReformPillars: React.FC<{
   const getIconForIndex = (index: number) => {
     switch (index) {
       case 0:
-        return <Flame size={16} className="text-secondary" />;
+        return <Flame size={16} className="text-brand" />;
       case 1:
-        return <Pickaxe size={16} className="text-primary" />;
+        return <Pickaxe size={16} className="text-ink" />;
       case 2:
-        return <Zap size={16} className="text-bullish-green" />;
+        return <Zap size={16} className="text-up" />;
       default:
-        return <Factory size={16} className="text-gold" />;
+        return <Factory size={16} className="text-brand" />;
     }
   };
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       {/* Executive Briefing */}
-      <Card variant="default" accent="none" className="space-y-3.5 lg:col-span-1">
-        <div className="flex items-center justify-between border-b border-surface-container-highest pb-2.5">
-          <h3 className="font-h3 text-sm sm:text-base text-primary">
-            Síntesis de Inteligencia Política
+      <Card className="space-y-3.5 lg:col-span-1">
+        <div className="flex items-center justify-between border-b border-line pb-2.5">
+          <h3 className="font-semibold text-sm sm:text-base text-ink">
+            Síntesis de inteligencia política
           </h3>
-          <Badge variant="gold" size="sm">
-            PERSPECTIVA
+          <Badge variant="brand">
+            Perspectiva
           </Badge>
         </div>
-        <p className="text-xs font-sans text-on-surface-variant leading-relaxed">
+        <p className="text-xs text-muted leading-relaxed">
           {executiveBriefing}
         </p>
-        <div className="pt-2 border-t border-surface-container-highest text-[11px] font-sans text-outline">
-          Factores monitoreados: Gobernabilidad federal, relación con mandatarios provinciales y seguridad jurídica de contratos.
+        <div className="pt-2 border-t border-line text-xs text-faint">
+          Factores monitoreados: gobernabilidad federal, relación con mandatarios provinciales y seguridad jurídica de contratos.
         </div>
       </Card>
 
       {/* RIGI Pipeline */}
-      <Card variant="default" accent="gold" className="space-y-3.5 lg:col-span-2">
-        <div className="flex items-center justify-between border-b border-surface-container-highest pb-2.5">
-          <h3 className="font-h3 text-sm sm:text-base text-primary">
-            Radar RIGI: Inversiones Estratégicas en Evaluación
+      <Card className="space-y-3.5 lg:col-span-2">
+        <div className="flex items-center justify-between border-b border-line pb-2.5">
+          <h3 className="font-semibold text-sm sm:text-base text-ink">
+            Radar RIGI: inversiones estratégicas en evaluación
           </h3>
-          <Badge variant="navy" size="sm">
-            RÉGIMEN LEY 27.742
+          <Badge variant="neutral">
+            Ley 27.742
           </Badge>
         </div>
 
@@ -56,23 +57,23 @@ export const RigiAndReformPillars: React.FC<{
           {rigiSummary.map((item, idx) => (
             <div
               key={idx}
-              className="p-4 bg-surface-container-low rounded-2xl border border-surface-container-high space-y-1.5 hover:-translate-y-1 transition-all duration-200 shadow-soft"
+              className="p-4 bg-sunken rounded-2xl space-y-1.5 transition-all duration-200"
             >
               <div className="flex items-center gap-2">
                 {getIconForIndex(idx)}
-                <span className="font-sans font-bold text-xs text-primary truncate">
+                <span className="font-semibold text-xs text-ink truncate">
                   {item.sector}
                 </span>
               </div>
               <div className="flex items-baseline justify-between pt-1">
-                <span className="font-mono-tabular font-bold text-base text-primary">
-                  US$ {(item.totalInvestmentUsd / 1_000_000_000).toFixed(1)} B
+                <span className="num font-semibold text-base text-ink">
+                  US$ {fixed(item.totalInvestmentUsd / 1_000_000_000, 1)} mil M
                 </span>
-                <span className="text-[10px] font-mono text-outline">
-                  {item.approvedProjects} proyectos
+                <span className="text-[11px] num text-faint">
+                  {item.approvedProjects} {item.approvedProjects === 1 ? 'proyecto' : 'proyectos'}
                 </span>
               </div>
-              <span className="text-[11px] font-sans text-on-surface-variant block">
+              <span className="text-xs text-muted block">
                 {item.status}
               </span>
             </div>

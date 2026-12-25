@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { clsx } from 'clsx';
 
@@ -8,82 +8,64 @@ export interface ModalProps {
   title: string;
   subtitle?: string;
   children: React.ReactNode;
-  maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl';
+  maxWidth?: 'md' | 'lg' | '2xl';
 }
 
-export const Modal: React.FC<ModalProps> = ({
-  isOpen,
-  onClose,
-  title,
-  subtitle,
-  children,
-  maxWidth = 'md',
-}) => {
+const WIDTHS = { md: 'sm:max-w-md', lg: 'sm:max-w-lg', '2xl': 'sm:max-w-2xl' } as const;
+
+export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, subtitle, children, maxWidth = 'md' }) => {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
   useEffect(() => {
+    if (!isOpen) return;
+    const returnTo = document.activeElement as HTMLElement | null;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') closeRef.current();
     };
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-      window.addEventListener('keydown', handleKeyDown);
-    }
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', handleKeyDown);
+    dialogRef.current?.focus();
     return () => {
-      document.body.style.overflow = 'unset';
+      document.body.style.overflow = '';
       window.removeEventListener('keydown', handleKeyDown);
+      returnTo?.focus?.();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
-  const maxWidthStyles = {
-    sm: 'max-w-sm',
-    md: 'max-w-md',
-    lg: 'max-w-lg',
-    xl: 'max-w-xl',
-    '2xl': 'max-w-2xl',
-  };
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
+    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center sm:p-4">
+      <div className="fixed inset-0 bg-navy/60 animate-scrim" onClick={onClose} />
       <div
-        className="fixed inset-0 bg-primary/70 backdrop-blur-md transition-opacity duration-300 animate-in fade-in"
-        onClick={onClose}
-      />
-
-      {/* Modal Card with Rounded Corners and Scale Animation */}
-      <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
         className={clsx(
-          'relative w-full bg-white dark:bg-[#071228] rounded-2xl sm:rounded-3xl shadow-2xl border border-surface-container-highest dark:border-[#1a2744] overflow-hidden z-10 animate-in zoom-in-95 duration-200',
-          maxWidthStyles[maxWidth]
+          'relative w-full bg-card border border-line rounded-t-2xl sm:rounded-2xl shadow-pop animate-pop outline-none max-h-[92dvh] flex flex-col',
+          WIDTHS[maxWidth]
         )}
       >
-        {/* Header */}
-        <div className="flex items-start justify-between p-4 sm:p-5 border-b border-surface-container-highest dark:border-[#1a2744] bg-surface-container-lowest dark:bg-[#0c1730]">
+        <div className="flex items-start justify-between gap-4 p-4 sm:px-6 sm:py-5 border-b border-line">
           <div>
-            <h3 id="modal-title" className="font-sans font-bold text-base sm:text-lg text-primary dark:text-slate-100 tracking-tight">
+            <h3 id="modal-title" className="text-lg">
               {title}
             </h3>
-            {subtitle && (
-              <p className="text-xs font-sans text-on-surface-variant dark:text-slate-400 mt-0.5">
-                {subtitle}
-              </p>
-            )}
+            {subtitle && <p className="text-[13px] text-muted mt-0.5">{subtitle}</p>}
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-full text-on-surface-variant dark:text-slate-400 hover:text-primary dark:hover:text-white hover:bg-surface-container dark:hover:bg-white/10 transition-colors"
-            aria-label="Cerrar modal"
+            className="p-2 -m-1 rounded-lg text-muted hover:text-ink hover:bg-sunken"
+            aria-label="Cerrar"
           >
             <X size={18} />
           </button>
         </div>
-
-        {/* Body */}
-        <div className="p-4 sm:p-6 max-h-[80vh] overflow-y-auto text-on-surface dark:text-slate-200">{children}</div>
+        <div className="p-4 sm:p-6 overflow-y-auto">{children}</div>
       </div>
     </div>
   );

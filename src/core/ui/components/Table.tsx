@@ -62,15 +62,15 @@ export function Table<T>({
   return (
     <div
       className={twMerge(
-        'w-full rounded-2xl border border-surface-container-highest dark:border-[#1E2638] bg-white dark:bg-[#0F141C] shadow-soft overflow-hidden',
+        'w-full rounded-2xl border border-line bg-card overflow-hidden',
         className
       )}
     >
       {/* Optional Table Header with Title and Export Actions */}
       {(title || exportable) && (
-        <div className="flex items-center justify-between px-4 py-2.5 bg-surface-container-low dark:bg-[#131822] border-b border-surface-container-highest dark:border-[#1E2638]">
+        <div className="flex items-center justify-between px-4 py-2.5 bg-sunken border-b border-line">
           {title ? (
-            <h3 className="font-h3 text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">
+            <h3 className="font-semibold text-xs sm:text-sm text-ink">
               {title}
             </h3>
           ) : (
@@ -82,16 +82,16 @@ export function Table<T>({
               <button
                 onClick={handleCopy}
                 title="Copiar datos al portapapeles"
-                className="flex items-center gap-1 px-2.5 py-1 text-[11px] font-sans font-bold text-slate-600 dark:text-slate-300 hover:text-emerald-500 dark:hover:text-emerald-400 bg-white dark:bg-[#0F141C] border border-slate-200 dark:border-[#1E2638] hover:border-emerald-500/50 rounded-lg transition-colors shadow-xs"
+                className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-muted hover:text-brand bg-card border border-line hover:border-brand/30 rounded-lg transition-colors"
               >
-                {copied ? <Check size={12} className="text-emerald-500" /> : <Copy size={12} />}
+                {copied ? <Check size={12} className="text-brand" /> : <Copy size={12} />}
                 <span>{copied ? 'Copiado' : 'Copiar'}</span>
               </button>
 
               <button
                 onClick={handleExportCsv}
                 title="Descargar tabla en formato CSV (Excel)"
-                className="flex items-center gap-1 px-2.5 py-1 text-[11px] font-sans font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 dark:bg-emerald-950/30 hover:bg-emerald-500/20 border border-emerald-500/30 rounded-lg transition-colors shadow-xs"
+                className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-brand bg-brand/10 hover:bg-brand/10 border border-brand/30 rounded-lg transition-colors"
               >
                 <Download size={12} />
                 <span>CSV</span>
@@ -104,15 +104,15 @@ export function Table<T>({
       <div className="w-full overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="bg-surface-container-low dark:bg-[#131822] border-b border-surface-container-highest dark:border-[#1E2638]">
+            <tr className="bg-sunken border-b border-line">
               {columns.map((col, idx) => (
                 <th
                   key={idx}
                   style={{ width: col.width }}
                   className={clsx(
-                    'font-sans text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-outline dark:text-slate-300 select-none',
-                    dense ? 'py-2 px-3' : 'py-3 px-4',
-                    col.align === 'right' && 'text-right',
+                    'text-[11px] sm:text-xs font-semibold text-faint select-none',
+                    dense ? 'py-2 px-3' : 'py-3 px-3 sm:px-4',
+                    col.align === 'right' && 'text-right whitespace-nowrap',
                     col.align === 'center' && 'text-center',
                     col.className
                   )}
@@ -122,12 +122,12 @@ export function Table<T>({
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-surface-container-high dark:divide-[#1E2638] font-sans text-xs text-slate-900 dark:text-slate-100">
+          <tbody className="divide-y divide-line text-xs text-ink">
             {data.length === 0 ? (
               <tr>
                 <td
                   colSpan={columns.length}
-                  className="text-center py-8 text-outline dark:text-slate-400 font-sans text-xs"
+                  className="text-center py-8 text-faint text-xs"
                 >
                   No se encontraron registros disponibles.
                 </td>
@@ -140,16 +140,16 @@ export function Table<T>({
                   className={clsx(
                     'transition-all duration-150',
                     onRowClick
-                      ? 'cursor-pointer hover:bg-surface-container-low/80 dark:hover:bg-[#161B26] hover:translate-x-0.5'
-                      : 'hover:bg-surface-container-lowest dark:hover:bg-[#131822]'
+                      ? 'cursor-pointer hover:bg-sunken'
+                      : 'hover:bg-card'
                   )}
                 >
                   {columns.map((col, colIdx) => (
                     <td
                       key={colIdx}
                       className={clsx(
-                        dense ? 'py-2 px-3' : 'py-3 px-4',
-                        col.align === 'right' && 'text-right font-mono-tabular',
+                        dense ? 'py-2 px-3' : 'py-3 px-3 sm:px-4',
+                        col.align === 'right' && 'text-right num whitespace-nowrap',
                         col.align === 'center' && 'text-center',
                         col.className
                       )}

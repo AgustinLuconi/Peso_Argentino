@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
+import { Loader } from '@core/ui/components/Loader';
 import { MervalIndicesHeader } from './MervalIndicesHeader';
-import { AdrsWallStreetCard } from './AdrsWallStreetCard';
 import { MarketAssetTable } from './MarketAssetTable';
 import { AssetAnalysisModal } from './AssetAnalysisModal';
 import { LecapsCurveView } from './LecapsCurveView';
@@ -11,10 +11,8 @@ import { BackendMarketRepository } from '../infrastructure/BackendMarketReposito
 import { MarketAssetsDto } from '../application/MarketRepositoryPort';
 import { Tabs } from '@core/ui/components/Tabs';
 import { Card } from '@core/ui/components/Card';
-import { Button } from '@core/ui/components/Button';
 import { PageHeader } from '@core/ui/components/PageHeader';
-import { smartCache } from '@core/infrastructure/SmartCacheAdapter';
-import { RefreshCw, BarChart2 } from 'lucide-react';
+import { BarChart2 } from 'lucide-react';
 
 export const MarketsView: React.FC<{
   onSelectBondDetail?: (ticker: string) => void;
@@ -23,18 +21,14 @@ export const MarketsView: React.FC<{
   const [data, setData] = useState<MarketAssetsDto | null>(null);
   const [activeTab, setActiveTab] = useState('panel-lider');
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [selectedAnalysisTicker, setSelectedAnalysisTicker] = useState<string | null>(null);
   const explorerRef = useRef<HTMLDivElement>(null);
 
   const repo = new BackendMarketRepository();
   const useCase = new GetMarketAssetsUseCase(repo);
 
-  const fetchMarkets = async (forceRefresh: boolean = false) => {
-    if (forceRefresh) {
-      setRefreshing(true);
-      smartCache.invalidate('markets_data_backend_all');
-    } else if (!data) {
+  const fetchMarkets = async () => {
+    if (!data) {
       setLoading(true);
     }
 
@@ -47,7 +41,6 @@ export const MarketsView: React.FC<{
       console.error('[MarketsView] Error fetching markets data:', err);
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
   };
 
@@ -95,14 +88,7 @@ export const MarketsView: React.FC<{
 
   if (loading || !data) {
     return (
-      <div className="flex items-center justify-center py-24">
-        <div className="flex flex-col items-center gap-3">
-          <RefreshCw className="animate-spin text-primary" size={28} />
-          <span className="font-eyebrow">
-            Cargando cotizaciones y análisis en vivo del mercado de capitales...
-          </span>
-        </div>
-      </div>
+      <Loader label="Cargando cotizaciones y análisis en vivo del mercado de capitales" />
     );
   }
 
@@ -118,53 +104,40 @@ export const MarketsView: React.FC<{
   const criptoDivisas = data.assets.filter((a) => a.category === 'cripto-divisas');
 
   const tabList = [
-    { id: 'panel-lider', label: '🏛️ Panel Líder BYMA', count: panelLider.length },
-    { id: 'panel-general', label: '🏢 Panel General Secundario', count: panelGeneral.length },
-    { id: 'curva-lecaps', label: '📊 Curva de Lecaps & Boncaps' },
-    { id: 'adrs', label: '🗽 ADRs Wall Street (USD)', count: adrs.length },
-    { id: 'cedears', label: '🌐 CEDEARs BYMA', count: cedears.length },
-    { id: 'bonos-usd', label: '💵 Bonos Soberanos USD', count: bondsUsd.length },
-    { id: 'bonos-pesos', label: '📈 Bonos Pesos & CER', count: bondsPesos.length },
-    { id: 'bonos-extranjeros', label: '🌎 Bonos Extranjeros & Treasuries', count: bondsForeign.length },
-    { id: 'commodities', label: '🌾 Commodities Agro & Energía', count: commodities.length },
-    { id: 'cripto-divisas', label: '⚡ Cripto & Divisas', count: criptoDivisas.length },
+    { id: 'panel-lider', label: 'Panel líder', count: panelLider.length },
+    { id: 'panel-general', label: 'Panel general', count: panelGeneral.length },
+    { id: 'curva-lecaps', label: 'Curva de Lecaps' },
+    { id: 'adrs', label: 'ADRs', count: adrs.length },
+    { id: 'cedears', label: 'CEDEARs', count: cedears.length },
+    { id: 'bonos-usd', label: 'Bonos en dólares', count: bondsUsd.length },
+    { id: 'bonos-pesos', label: 'Bonos en pesos y CER', count: bondsPesos.length },
+    { id: 'bonos-extranjeros', label: 'Bonos extranjeros', count: bondsForeign.length },
+    { id: 'commodities', label: 'Commodities', count: commodities.length },
+    { id: 'cripto-divisas', label: 'Cripto y divisas', count: criptoDivisas.length },
   ];
 
   return (
     <div className="space-y-6 animate-page-enter">
       {/* Header Banner */}
       <PageHeader
-        title="Mercado de Capitales & Renta Fija Integral"
-        subtitle="Monitoreo institucional en tiempo real de Bolsas y Mercados Argentinos (BYMA), Panel General, Curva de Lecaps, ADRs en Wall Street, CEDEARs, Curvas de Bonos Soberanos Locales y Extranjeros, y Commodities del Agro."
-        actions={
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => fetchMarkets(true)}
-            icon={<RefreshCw size={14} className={refreshing ? 'animate-spin text-primary' : ''} />}
-          >
-            {refreshing ? 'Actualizando...' : 'Actualizar Mercado'}
-          </Button>
-        }
+        title="Acciones, bonos y commodities"
+        subtitle="Cotizaciones de BYMA y Nueva York, con curvas de rendimiento y análisis por activo."
       />
 
       {/* Merval Big Indices Header Cards */}
       <MervalIndicesHeader indices={data.indices} />
 
-      {/* Wall Street ADRs Quick View Card */}
-      <AdrsWallStreetCard adrs={adrs} />
-
       {/* Main Asset Explorer Tabs */}
       <div ref={explorerRef} id="markets-explorer-section">
-        <Card variant="default" accent="gold" className="space-y-4">
+        <Card className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <h2 className="font-h2 flex items-center gap-2">
-                <BarChart2 size={18} className="text-gold" />
-                Explorador Integral de Cotizaciones & Renta Fija
+              <h2 className="font-semibold flex items-center gap-2">
+                <BarChart2 size={18} className="text-brand" />
+                Todos los activos
               </h2>
-              <p className="font-subtitle text-xs">
-                Selecciona una categoría para explorar cotizaciones, rendimientos, indicadores técnicos y análisis fundamental
+              <p className="text-muted text-xs">
+                Elegí un panel y tocá Análisis para ver la ficha de un activo.
               </p>
             </div>
           </div>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
+import { fixed } from '@core/utils/format';
 import { CashFlowItem } from '../domain/BondDetail';
-import { BarChart3, Calendar, TrendingUp } from 'lucide-react';
+import { Calendar, TrendingUp } from 'lucide-react';
 
 export interface CashFlowWaterfallChartProps {
   cashFlows: CashFlowItem[];
@@ -31,93 +32,90 @@ export const CashFlowWaterfallChart: React.FC<CashFlowWaterfallChartProps> = ({
   const activeFlow = hoveredIndex !== null ? displayFlows[hoveredIndex] : null;
 
   return (
-    <div className="space-y-4 bg-surface-container-low p-4 sm:p-6 rounded-3xl border border-surface-container-high shadow-soft">
-      {/* Header with Title & Legend */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-surface-container-highest pb-3">
+    <div className="space-y-4 bg-sunken p-4 sm:p-6 rounded-3xl border border-line">
+      {/* Header with Title y Legend */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line pb-3">
         <div className="flex items-center gap-2.5">
-          <div className="p-2 bg-gold/20 text-gold rounded-xl shrink-0">
-            <BarChart3 size={18} />
-          </div>
           <div>
-            <h3 className="font-h3 text-base text-primary">
-              Evolución Gráfica del Flujo de Fondos Proyectado (USD)
+            <h3 className="font-semibold text-base text-ink">
+              Evolución gráfica del flujo de fondos proyectado (USD)
             </h3>
-            <p className="font-subtitle text-xs">
+            <p className="text-muted text-xs">
               Cobro de amortización de capital y cupones de interés por período
             </p>
           </div>
         </div>
 
         {/* Legend */}
-        <div className="flex items-center gap-3 text-xs font-sans">
-          <div className="flex items-center gap-1.5 bg-white dark:bg-[#0c1730] px-2.5 py-1 rounded-xl border border-surface-container-high shadow-soft">
-            <span className="h-2.5 w-2.5 rounded-full bg-gold inline-block"></span>
-            <span className="font-eyebrow text-on-surface">Amortización Capital</span>
+        <div className="flex items-center gap-3 text-xs">
+          <div className="flex items-center gap-1.5 bg-card px-2.5 py-1 rounded-xl border border-line">
+            <span className="h-2.5 w-2.5 rounded-full bg-brand inline-block"></span>
+            <span className="label text-ink">Amortización capital</span>
           </div>
-          <div className="flex items-center gap-1.5 bg-white dark:bg-[#0c1730] px-2.5 py-1 rounded-xl border border-surface-container-high shadow-soft">
-            <span className="h-2.5 w-2.5 rounded-full bg-primary inline-block"></span>
-            <span className="font-eyebrow text-on-surface">Cupón Interés</span>
+          <div className="flex items-center gap-1.5 bg-card px-2.5 py-1 rounded-xl border border-line">
+            <span className="h-2.5 w-2.5 rounded-full bg-ink inline-block"></span>
+            <span className="label text-ink">Cupón interés</span>
           </div>
         </div>
       </div>
 
       {/* Interactive Floating Hover Metric Strip */}
-      <div className="h-14 flex items-center justify-between px-4 py-2 bg-white dark:bg-[#081124] rounded-2xl border border-surface-container-highest shadow-soft transition-all duration-200">
+      <div className="h-14 flex items-center justify-between px-4 py-2 bg-card rounded-2xl border border-line transition-all duration-200">
         {activeFlow ? (
-          <div className="w-full flex items-center justify-between text-xs animate-in fade-in duration-150">
+          <div className="w-full flex items-center justify-between text-xs duration-150">
             <div className="flex items-center gap-2">
-              <Calendar size={14} className="text-gold" />
-              <span className="font-sans font-bold text-primary">
+              <Calendar size={14} className="text-brand" />
+              <span className="font-semibold text-ink">
                 Pago {activeFlow.paymentDate}
               </span>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-gold/15 text-gold border border-gold/30">
-                Residual: {activeFlow.remainingCapitalPercent.toFixed(1)}%
+              <span className="text-[11px] num px-2 py-0.5 rounded-full bg-brand/10 text-brand border border-brand/30">
+                Residual: {fixed(activeFlow.remainingCapitalPercent, 1)}%
               </span>
             </div>
 
-            <div className="flex items-center gap-4 font-mono-tabular">
+            <div className="flex items-center gap-4 num">
               <div>
-                <span className="font-eyebrow text-outline mr-1.5">Amort:</span>
-                <span className="font-bold text-gold">
-                  US$ {((nominalBonds / 100) * activeFlow.amortizationAmountUsd).toFixed(2)}
+                <span className="label text-faint mr-1.5">Amort:</span>
+                <span className="font-semibold text-brand">
+                  US$ {fixed((nominalBonds / 100) * activeFlow.amortizationAmountUsd, 2)}
                 </span>
               </div>
               <div>
-                <span className="font-eyebrow text-outline mr-1.5">Renta:</span>
-                <span className="font-bold text-primary">
-                  US$ {((nominalBonds / 100) * activeFlow.interestAmountUsd).toFixed(2)}
+                <span className="label text-faint mr-1.5">Renta:</span>
+                <span className="font-semibold text-ink">
+                  US$ {fixed((nominalBonds / 100) * activeFlow.interestAmountUsd, 2)}
                 </span>
               </div>
-              <div className="pl-3 border-l border-surface-container-highest">
-                <span className="font-eyebrow text-primary mr-1.5">Total:</span>
-                <span className="font-extrabold text-bullish-green text-sm">
-                  US$ {((nominalBonds / 100) * activeFlow.totalCashFlowUsd).toFixed(2)}
+              <div className="pl-3 border-l border-line">
+                <span className="label text-ink mr-1.5">Total:</span>
+                <span className="font-semibold text-up text-sm">
+                  US$ {fixed((nominalBonds / 100) * activeFlow.totalCashFlowUsd, 2)}
                 </span>
               </div>
             </div>
           </div>
         ) : (
-          <div className="text-xs font-sans text-on-surface-variant flex items-center gap-2">
-            <TrendingUp size={14} className="text-gold" />
-            <span>Pasa el cursor por las barras para ver el detalle de amortización y renta de cada vencimiento.</span>
+          <div className="text-xs text-muted flex items-center gap-2">
+            <TrendingUp size={14} className="text-brand" />
+            <span>Tocá una barra para ver el detalle de amortización y renta de cada vencimiento.</span>
           </div>
         )}
       </div>
 
       {/* SVG Bar Chart */}
-      <div className="relative w-full h-[200px] pt-2 select-none">
+      <div className="relative w-full h-[220px] pt-2 select-none overflow-x-auto">
         <svg
           viewBox={`0 0 ${chartWidth} ${chartHeight}`}
-          className="w-full h-full overflow-visible"
+          className="min-w-[640px] w-full h-full overflow-visible"
         >
           <defs>
             <linearGradient id="goldBarGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#E2BE78" />
-              <stop offset="100%" stopColor="#C5A059" />
+              <stop offset="0%" stopColor="rgb(var(--brand))" />
+              <stop offset="100%" stopColor="rgb(var(--brand))" />
             </linearGradient>
             <linearGradient id="navyBarGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#00356B" />
-              <stop offset="100%" stopColor="#001833" />
+              <stop offset="0%" stopColor="rgb(var(--ink))" />
+              <stop offset="100%" stopColor="rgb(var(--ink))" />
             </linearGradient>
           </defs>
 
@@ -132,18 +130,18 @@ export const CashFlowWaterfallChart: React.FC<CashFlowWaterfallChartProps> = ({
                   y1={y}
                   x2={chartWidth - paddingX}
                   y2={y}
-                  stroke="#e1e3e4"
+                  stroke="rgb(var(--line))"
                   strokeDasharray="4 4"
                   strokeWidth="1"
-                  className="dark:stroke-[#1a2744]"
+                  className=""
                 />
                 <text
                   x={paddingX - 6}
                   y={y + 3}
                   textAnchor="end"
-                  className="text-[9px] font-mono-tabular fill-outline"
+                  className="text-[11px] num fill-faint"
                 >
-                  ${value.toFixed(0)}
+                  ${fixed(value, 0)}
                 </text>
               </g>
             );
@@ -222,11 +220,11 @@ export const CashFlowWaterfallChart: React.FC<CashFlowWaterfallChartProps> = ({
                   x={x + barWidth / 2}
                   y={yTotal - 5}
                   textAnchor="middle"
-                  className={`text-[9px] font-mono-tabular font-bold transition-colors ${
-                    isHovered ? 'fill-gold text-xs' : 'fill-primary'
+                  className={`text-[11px] num font-semibold transition-colors ${
+                    isHovered ? 'fill-brand text-xs' : 'fill-ink'
                   }`}
                 >
-                  ${totalPayout.toFixed(0)}
+                  ${fixed(totalPayout, 0)}
                 </text>
 
                 {/* Date Label */}
@@ -234,8 +232,8 @@ export const CashFlowWaterfallChart: React.FC<CashFlowWaterfallChartProps> = ({
                   x={x + barWidth / 2}
                   y={chartHeight - 6}
                   textAnchor="middle"
-                  className={`text-[9px] font-mono-tabular uppercase font-semibold transition-colors ${
-                    isHovered ? 'fill-gold font-bold' : 'fill-outline'
+                  className={`text-[11px] num font-semibold transition-colors ${
+                    isHovered ? 'fill-brand font-semibold' : 'fill-faint'
                   }`}
                 >
                   {cf.paymentDate.slice(3)}

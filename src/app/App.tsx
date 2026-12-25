@@ -24,6 +24,7 @@ export const App: React.FC = () => {
     setSelectedBondTicker,
     isRefreshing,
     refreshAllData,
+    refreshVersion,
     isSearchOpen,
     setIsSearchOpen,
     isConverterOpen,
@@ -44,7 +45,7 @@ export const App: React.FC = () => {
         document.activeElement?.tagName === 'TEXTAREA' ||
         (document.activeElement as HTMLElement)?.isContentEditable;
 
-      // ⌘K / Ctrl+K -> Command Palette & Quick Calculator
+      // ⌘K / Ctrl+K -> Command Palette y Quick Calculator
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setIsSearchOpen(true);
@@ -94,17 +95,6 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [setIsSearchOpen, setIsAiModalOpen, displayCurrency, setDisplayCurrency, navigateTo]);
 
-  const featureTitles: Record<string, string> = {
-    dashboard: 'Dashboard Principal & Cotizaciones Dólar',
-    markets: 'Mercados & Renta Fija (BYMA / NYSE)',
-    'lecaps-curve': 'Curva de Rendimientos Lecaps & Boncaps del Tesoro',
-    'bond-detail': `Ficha Técnica & Renta Fija (${selectedBondTicker})`,
-    'institutional-stats': 'Estadísticas BCRA, Reservas & Carry Trade',
-    'political-analysis': 'Análisis Político, Gobernabilidad & RIGI',
-    'news-intelligence': 'Intelligence Feed & Noticias Financieras',
-    'financial-tools': 'Herramientas Financieras, Arbitraje & Dossier Ejecutivo',
-  };
-
   return (
     <MainLayout
       activeFeature={activeFeature}
@@ -112,25 +102,18 @@ export const App: React.FC = () => {
       onSelectFeature={(feature, sub) => navigateTo(feature, sub)}
       onRefreshData={refreshAllData}
       isRefreshing={isRefreshing}
-      activeFeatureTitle={featureTitles[activeFeature]}
+      refreshVersion={refreshVersion}
       onSearchClick={() => setIsSearchOpen(true)}
       onOpenShortcuts={() => setIsShortcutsOpen(true)}
     >
       {/* Route Switcher wrapped in ErrorBoundary */}
       <ErrorBoundary
-        key={activeFeature}
-        fallbackTitle="Módulo en actualización de datos"
-        fallbackDescription="Estamos sincronizando los indicadores y cotizaciones oficiales de este módulo. Puedes reintentar o navegar a otra sección."
+        key={`${activeFeature}-${refreshVersion}`}
+        fallbackTitle="No pudimos mostrar esta sección"
+        fallbackDescription="Los datos llegaron incompletos. Volvé a intentar o seguí en otra sección."
       >
         {activeFeature === 'dashboard' && (
-          <DashboardView
-            activeSubItem={activeSubItem}
-            onNavigateToMarkets={() => navigateTo('markets', 'panel-lider')}
-            onNavigateToBondDetail={() => {
-              setSelectedBondTicker('AL30');
-              navigateTo('bond-detail', 'calc');
-            }}
-          />
+          <DashboardView activeSubItem={activeSubItem} />
         )}
 
         {activeFeature === 'markets' && (
@@ -184,7 +167,7 @@ export const App: React.FC = () => {
         onClose={() => setIsConverterOpen(false)}
       />
 
-      {/* Advanced Command Palette & Quick Calculator Modal (⌘K) */}
+      {/* Advanced Command Palette y Quick Calculator Modal (⌘K) */}
       <CommandPaletteModal
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}

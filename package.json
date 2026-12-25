@@ -21,6 +21,7 @@
     "db:seed": "tsx server/src/core/database/PopulateHistoricalData.ts"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "^6.0.0",
     "@neondatabase/serverless": "^1.1.0",
     "clsx": "^2.1.1",
     "cors": "^2.8.5",

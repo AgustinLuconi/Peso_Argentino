@@ -1,79 +1,49 @@
 import React from 'react';
-import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import { clsx } from 'clsx';
-import { twMerge } from 'tailwind-merge';
 
 export interface TrendIndicatorProps {
-  value: number; // e.g. 2.45 or -1.20
+  value: number;
   suffix?: string;
-  prefix?: string;
   decimals?: number;
-  showIcon?: boolean;
   className?: string;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md';
+  /** Para datos en los que bajar es buena noticia, como el riesgo país o la inflación. */
+  lowerIsBetter?: boolean;
 }
 
+/** Variación con signo. El triángulo acompaña al color para no depender solo de él. */
 export const TrendIndicator: React.FC<TrendIndicatorProps> = ({
   value,
   suffix = '%',
-  prefix = '',
   decimals = 2,
-  showIcon = true,
   className,
   size = 'md',
+  lowerIsBetter = false,
 }) => {
-  const isPositive = value > 0.0001;
-  const isNegative = value < -0.0001;
-  const isNeutral = !isPositive && !isNegative;
-
-  const colorClass = isPositive
-    ? 'text-bullish-green bg-teal-50 dark:bg-teal-950/50 border-teal-200/50 dark:border-teal-800'
-    : isNegative
-    ? 'text-bearish-red bg-red-50 dark:bg-red-950/50 border-red-200/50 dark:border-red-800'
-    : 'text-on-surface-variant bg-surface-container border-outline-variant/30';
-
-  const sizeClasses = {
-    sm: 'text-[11px] px-2 py-0.5 gap-1',
-    md: 'text-xs px-2.5 py-0.5 gap-1.5',
-    lg: 'text-sm px-3 py-1 gap-2',
-  };
-
-  const iconSizes = {
-    sm: 12,
-    md: 14,
-    lg: 16,
-  };
-
-  const sign = isPositive ? '+' : isNegative ? '-' : '';
-  const formattedVal = Math.abs(value).toLocaleString('es-AR', {
+  const direction = value > 0.0001 ? 'up' : value < -0.0001 ? 'down' : 'flat';
+  const formatted = Math.abs(value).toLocaleString('es-AR', {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   });
 
   return (
     <span
-      className={twMerge(
-        clsx(
-          'inline-flex items-center font-mono-tabular font-bold rounded-lg border select-none transition-all shadow-2xs',
-          colorClass,
-          sizeClasses[size],
-          className
-        )
+      className={clsx(
+        'num inline-flex items-center gap-1 font-medium whitespace-nowrap',
+        size === 'sm' ? 'text-xs' : 'text-[13px]',
+        direction !== 'flat' && ((direction === 'up') !== lowerIsBetter ? 'text-up' : 'text-down'),
+        direction === 'flat' && 'text-faint',
+        className
       )}
     >
-      {showIcon && (
-        <>
-          {isPositive && <TrendingUp size={iconSizes[size]} className="shrink-0 stroke-[2.2]" />}
-          {isNegative && <TrendingDown size={iconSizes[size]} className="shrink-0 stroke-[2.2]" />}
-          {isNeutral && <Minus size={iconSizes[size]} className="shrink-0" />}
-        </>
+      {direction !== 'flat' && (
+        <svg width="8" height="7" viewBox="0 0 8 7" aria-hidden className={direction === 'down' ? 'rotate-180' : ''}>
+          <path d="M4 0 8 7H0z" fill="currentColor" />
+        </svg>
       )}
-      <span>
-        {prefix}
-        {sign}
-        {formattedVal}
-        {suffix}
-      </span>
+      {direction === 'up' ? '+' : direction === 'down' ? '−' : ''}
+      {formatted}
+      {suffix}
     </span>
   );
 };
