@@ -42,6 +42,11 @@ async function bootstrap() {
   const app = express();
   const PORT = process.env.PORT || 3001;
 
+  // Confiar solo en los proxies propios del hosting (Render agrega 1 salto).
+  // Así req.ip toma la IP real del cliente y no un X-Forwarded-For falsificado.
+  const trustProxyHops = Number.parseInt(process.env.TRUST_PROXY_HOPS || '1', 10);
+  app.set('trust proxy', Number.isNaN(trustProxyHops) ? 1 : trustProxyHops);
+
   // CORS & Body parser
   app.use(
     cors({

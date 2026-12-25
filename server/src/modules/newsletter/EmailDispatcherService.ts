@@ -1,5 +1,6 @@
 import { NewsletterService } from './NewsletterService';
 import { NewsletterRepository } from '../../core/database/repositories/NewsletterRepository';
+import { createUnsubscribeToken } from '../../core/middleware/AdminAuth';
 
 export interface DispatchResult {
   readonly success: boolean;
@@ -225,7 +226,7 @@ export class EmailDispatcherService {
       <p style="margin: 0; color: #64748b;">
         Este mensaje fue enviado a ${recipientEmail ? `<strong>${recipientEmail}</strong>` : 'su casilla registrada'}.
         <br>
-        <a href="/api/v1/newsletter/unsubscribe-direct?email=${encodeURIComponent(recipientEmail || '')}" style="color: #fbbf24; text-decoration: underline; margin-top: 4px; display: inline-block;">
+        <a href="/api/v1/newsletter/unsubscribe-direct?email=${encodeURIComponent(recipientEmail || '')}&token=${encodeURIComponent(recipientEmail ? createUnsubscribeToken(recipientEmail) || '' : '')}" style="color: #fbbf24; text-decoration: underline; margin-top: 4px; display: inline-block;">
           Desuscribirme de este boletín financiero
         </a>
       </p>

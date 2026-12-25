@@ -91,14 +91,8 @@ export class SlidingWindowRateLimiter {
     if (this.options.keyGenerator) {
       return this.options.keyGenerator(req);
     }
-    // Extract client IP behind proxies or direct connection
-    const forwarded = req.headers['x-forwarded-for'];
-    if (typeof forwarded === 'string') {
-      return forwarded.split(',')[0].trim();
-    }
-    if (Array.isArray(forwarded) && forwarded.length > 0) {
-      return forwarded[0].trim();
-    }
+    // req.ip ya resuelve la IP real según la configuración 'trust proxy' de Express
+    // (server/index.ts). No se lee X-Forwarded-For a mano porque el cliente puede falsificarlo.
     return req.ip || req.socket.remoteAddress || '127.0.0.1';
   }
 

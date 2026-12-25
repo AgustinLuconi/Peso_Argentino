@@ -12,6 +12,11 @@ import { EmailDispatcherService } from './modules/newsletter/EmailDispatcherServ
 import { ReportExporterService } from './modules/reports/ReportExporterService';
 import { globalCache } from './core/cache/MemoryCache';
 import { globalApiRateLimiter, llmApiRateLimiter } from './core/middleware/RateLimiter';
+import {
+  requireAdminKey,
+  verifyUnsubscribeToken,
+  escapeHtml,
+} from './core/middleware/AdminAuth';
 import { QuotesHistoryRepository } from './core/database/repositories/QuotesHistoryRepository';
 import { AiNewsArchiveRepository } from './core/database/repositories/AiNewsArchiveRepository';
 import { MacroSeriesRepository } from './core/database/repositories/MacroSeriesRepository';
@@ -306,7 +311,14 @@ v1Router.post('/newsletter/subscribe', async (req: Request, res: Response) => {
 
 v1Router.post('/newsletter/unsubscribe', async (req: Request, res: Response) => {
   try {
-    const { email } = req.body || {};
+    const { email, token } = req.body || {};
+    if (!verifyUnsubscribeToken(String(email || ''), String(token || ''))) {
+      res.status(403).json({
+        success: false,
+        message: 'El enlace de baja no es válido. Usá el enlace que llega en el correo.',
+      });
+      return;
+    }
     const result = await NewsletterService.unsubscribe(email);
     res.json(result);
   } catch (error: unknown) {
@@ -332,7 +344,7 @@ v1Router.get('/newsletter/sample-preview', (_req: Request, res: Response) => {
   }
 });
 
-v1Router.post('/newsletter/dispatch', async (req: Request, res: Response) => {
+v1Router.post('/newsletter/dispatch', requireAdminKey, async (req: Request, res: Response) => {
   try {
     const { email } = req.body || {};
     const result = await EmailDispatcherService.dispatchEmail(email);
@@ -359,16 +371,26 @@ v1Router.get('/newsletter/download-html', (_req: Request, res: Response) => {
 v1Router.get('/newsletter/unsubscribe-direct', async (req: Request, res: Response) => {
   try {
     const email = String(req.query.email || '').trim();
-    if (email) {
+    const token = String(req.query.token || '').trim();
+    const isValidLink = verifyUnsubscribeToken(email, token);
+
+    if (isValidLink) {
       await NewsletterService.unsubscribe(email);
     }
 
+    const safeEmail = escapeHtml(email || 'registrada');
+    const title = isValidLink ? 'Desuscripción Confirmada' : 'Enlace de baja no válido';
+    const bodyText = isValidLink
+      ? `Tu dirección <strong>${safeEmail}</strong> ha sido dada de baja exitosamente del Briefing Financiero diario. Ya no recibirás más correos periódicos.`
+      : 'No pudimos procesar la baja porque el enlace está incompleto o no es válido. Usá el enlace que aparece al pie del correo.';
+
+    res.status(isValidLink ? 200 : 400);
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.send(`<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <title>Desuscripción Confirmada - Peso Argentino Intelligence</title>
+  <title>${title} - Peso Argentino Intelligence</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 </head>
 <body style="margin: 0; padding: 0; background-color: #0b1329; color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh;">
@@ -377,13 +399,13 @@ v1Router.get('/newsletter/unsubscribe-direct', async (req: Request, res: Respons
       PESO ARGENTINO <span style="color: #fbbf24; font-weight: 300;">INTELLIGENCE</span>
     </div>
     <div style="width: 48px; height: 48px; background-color: rgba(34, 197, 94, 0.15); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 20px auto; color: #22c55e; font-size: 24px;">
-      ✓
+      ${isValidLink ? '✓' : '!'}
     </div>
     <h1 style="font-size: 18px; font-weight: bold; margin-bottom: 12px; color: #ffffff;">
-      Desuscripción Confirmada
+      ${title}
     </h1>
     <p style="font-size: 13px; color: #94a3b8; line-height: 1.6; margin-bottom: 24px;">
-      Tu dirección <strong>${email || 'registrada'}</strong> ha sido dada de baja exitosamente del Briefing Financiero diario. Ya no recibirás más correos periódicos.
+      ${bodyText}
     </p>
     <a href="/" style="display: inline-block; background-color: #fbbf24; color: #0b1329; font-weight: bold; font-size: 13px; padding: 10px 20px; border-radius: 10px; text-decoration: none; transition: opacity 0.2s;">
       Volver al Monitor en Vivo
@@ -396,7 +418,7 @@ v1Router.get('/newsletter/unsubscribe-direct', async (req: Request, res: Respons
   }
 });
 
-v1Router.post('/newsletter/dispatch-batch', async (_req: Request, res: Response) => {
+v1Router.post('/newsletter/dispatch-batch', requireAdminKey, async (_req: Request, res: Response) => {
   try {
     const report = await EmailDispatcherService.dispatchDailyBatch();
     res.json({ success: true, data: report });
