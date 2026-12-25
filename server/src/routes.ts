@@ -189,6 +189,10 @@ v1Router.get('/markets/analysis/:ticker', async (req: Request, res: Response) =>
   try {
     const ticker = req.params.ticker || 'GGAL';
     const analysis = await MarketsService.getAssetAnalysis(ticker);
+    if (!analysis) {
+      res.status(404).json({ success: false, error: 'No tenemos ese activo' });
+      return;
+    }
     res.json({ success: true, data: analysis });
   } catch (error: unknown) {
     res.status(500).json({ success: false, error: getErrorMessage(error) });
@@ -200,6 +204,10 @@ v1Router.get('/bonds/:ticker', async (req: Request, res: Response) => {
   try {
     const ticker = req.params.ticker || 'AL30';
     const data = await BondDetailService.getBondDetail(ticker);
+    if (!data) {
+      res.status(404).json({ success: false, error: 'No hay precio disponible para ese bono' });
+      return;
+    }
     res.json({ success: true, data });
   } catch (error: unknown) {
     res.status(500).json({ success: false, error: getErrorMessage(error) });

@@ -120,7 +120,7 @@ export const App: React.FC = () => {
           <MarketsView
             activeSubItem={activeSubItem}
             onSelectBondDetail={(ticker) => {
-              setSelectedBondTicker(ticker.replace('D', ''));
+              setSelectedBondTicker(ticker);
               navigateTo('bond-detail');
             }}
           />

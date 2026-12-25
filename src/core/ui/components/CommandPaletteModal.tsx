@@ -166,7 +166,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       },
       {
         id: 'nav-al30',
-        title: 'Bonos AL30 y GD30',
+        title: 'Calculadora de bonos',
         category: 'Sección',
         icon: <Calculator size={16} className="text-brand" />,
         badge: 'Tecla 4',
@@ -218,15 +218,15 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
         icon: <TrendingUp size={16} className="text-brand" />,
         badge: 'Ley Nueva York',
         keywords: 'gd30 gd30d ley extranjera bono',
-        action: () => onNavigate('markets', 'sovereign-bonds'),
+        action: () => onNavigate('markets', 'bonos-usd'),
       },
       {
-        id: 'asset-s31o5',
-        title: 'Letra del Tesoro S31O5 (Lecap vencimiento octubre 2025)',
+        id: 'asset-lecaps',
+        title: 'Letras del Tesoro a tasa fija',
         category: 'Activo',
         icon: <Layers size={16} className="text-warn" />,
         badge: 'Lecap',
-        keywords: 's31o5 s14o5 s28n5 lecap letra tesoro',
+        keywords: 'lecap boncap letra tesoro',
         action: () => onNavigate('lecaps-curve'),
       },
       {

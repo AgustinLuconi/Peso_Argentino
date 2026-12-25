@@ -1,6 +1,3 @@
-import { Money } from '@core/domain/Money';
-import { Percentage } from '@core/domain/Percentage';
-
 export type AssetCategory =
   | 'panel-lider'
   | 'panel-general'
@@ -10,89 +7,63 @@ export type AssetCategory =
   | 'bonos-pesos'
   | 'bonos-extranjeros'
   | 'commodities'
-  | 'cripto-divisas'
-  | 'merval'
-  | 'bonds'
-  | 'lecaps';
+  | 'cripto-divisas';
 
-export interface MarketAssetProps {
-  ticker: string;
-  name: string;
-  category: AssetCategory;
-  lastPrice: number;
-  currency: 'ARS' | 'USD';
-  variation24h: number;
-  variationMonth?: number;
-  variationYear?: number;
-  volume24h: number; // in Millions or absolute
-  marketCap?: number;
-  sparkline?: number[];
-  sector?: string;
-  maturityDate?: string;
-  tir?: number;
-  paridad?: number;
-  modifiedDurationYears?: number;
-  couponPercent?: number;
-  legislation?: 'ARGENTINA' | 'NEW_YORK' | 'GLOBAL';
-  tna?: number;
-  tem?: number;
-  rsi14?: number;
-  trend?: 'bullish' | 'neutral' | 'bearish';
-  technicalSignal?: string;
-  fiftyTwoWeekHigh?: number;
-  fiftyTwoWeekLow?: number;
-}
-
-export class MarketAsset {
+/** `null` significa que ninguna fuente tiene el dato: se muestra "Sin datos", nunca un valor de relleno. */
+export interface MarketAsset {
   readonly ticker: string;
   readonly name: string;
   readonly category: AssetCategory;
-  readonly lastPrice: Money;
-  readonly variation24h: Percentage;
-  readonly variationMonth: Percentage;
-  readonly variationYear: Percentage;
-  readonly volume24h: Money;
-  readonly marketCap?: Money;
-  readonly sparkline: number[];
-  readonly sector?: string;
+  readonly currency: 'ARS' | 'USD';
+  /** `percent`: el valor es una tasa, no un precio. */
+  readonly unit?: 'percent';
+  readonly price: number | null;
+  readonly variation24h: number | null;
+  readonly variationMonth: number | null;
+  readonly variationYear: number | null;
+  readonly high52w: number | null;
+  readonly low52w: number | null;
+  readonly rsi14: number | null;
+  readonly source: string | null;
+  /** Fecha ISO del dato. */
+  readonly asOf: string | null;
   readonly maturityDate?: string;
-  readonly tir?: Percentage;
-  readonly paridad?: Percentage;
+  readonly legislation?: 'ARGENTINA' | 'NEW_YORK';
+  readonly tirPercent?: number;
+  readonly parityPercent?: number;
   readonly modifiedDurationYears?: number;
   readonly couponPercent?: number;
-  readonly legislation?: 'ARGENTINA' | 'NEW_YORK' | 'GLOBAL';
   readonly tna?: number;
   readonly tem?: number;
-  readonly rsi14?: number;
-  readonly trend?: 'bullish' | 'neutral' | 'bearish';
-  readonly technicalSignal?: string;
-  readonly fiftyTwoWeekHigh?: number;
-  readonly fiftyTwoWeekLow?: number;
-
-  constructor(props: MarketAssetProps) {
-    this.ticker = props.ticker;
-    this.name = props.name;
-    this.category = props.category;
-    this.lastPrice = Money.of(props.lastPrice, props.currency);
-    this.variation24h = Percentage.of(props.variation24h);
-    this.variationMonth = Percentage.of(props.variationMonth ?? 0);
-    this.variationYear = Percentage.of(props.variationYear ?? 0);
-    this.volume24h = Money.of(props.volume24h, props.currency);
-    this.marketCap = props.marketCap ? Money.of(props.marketCap, props.currency) : undefined;
-    this.sparkline = props.sparkline ?? [];
-    this.sector = props.sector;
-    this.maturityDate = props.maturityDate;
-    this.tir = props.tir !== undefined ? Percentage.of(props.tir) : undefined;
-    this.paridad = props.paridad !== undefined ? Percentage.of(props.paridad) : undefined;
-    this.modifiedDurationYears = props.modifiedDurationYears;
-    this.couponPercent = props.couponPercent;
-    this.legislation = props.legislation;
-    this.tna = props.tna;
-    this.tem = props.tem;
-    this.rsi14 = props.rsi14;
-    this.trend = props.trend;
-    this.technicalSignal = props.technicalSignal;
-    this.fiftyTwoWeekHigh = props.fiftyTwoWeekHigh;
-    this.fiftyTwoWeekLow = props.fiftyTwoWeekLow;
-  }
+  readonly tea?: number;
 }
+
+/** Lecap o Boncap: letra a tasa fija con todos sus rendimientos. */
+export interface FixedRateLetra extends MarketAsset {
+  readonly price: number;
+  readonly maturityDate: string;
+  readonly tna: number;
+  readonly tem: number;
+  readonly tea: number;
+  readonly daysToMaturity: number;
+}
+
+const DAY_MS = 86_400_000;
+
+export const daysUntil = (localDate: string, now: Date = new Date()): number => {
+  const [day, month, year] = localDate.split('/').map(Number);
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((Date.UTC(year, month - 1, day) - today) / DAY_MS);
+};
+
+export const selectLetras = (assets: readonly MarketAsset[], now: Date = new Date()): FixedRateLetra[] =>
+  assets.flatMap((a) => {
+    const { price, maturityDate, tna, tem, tea } = a;
+    if (price === null || !maturityDate || tna === undefined || tem === undefined || tea === undefined) return [];
+    const daysToMaturity = daysUntil(maturityDate, now);
+    return daysToMaturity > 0 ? [{ ...a, price, maturityDate, tna, tem, tea, daysToMaturity }] : [];
+  });
+
+/** Rendimiento total, en porcentaje, de mantener la letra hasta el vencimiento. */
+export const returnToMaturity = (letra: Pick<FixedRateLetra, 'tea' | 'daysToMaturity'>): number =>
+  (Math.pow(1 + letra.tea / 100, letra.daysToMaturity / 365) - 1) * 100;

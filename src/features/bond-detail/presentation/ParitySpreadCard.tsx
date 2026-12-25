@@ -3,17 +3,20 @@ import { BondDetail } from '../domain/BondDetail';
 import { Card } from '@core/ui/components/Card';
 import { fixed } from '@core/utils/format';
 
-const PARITIES = [
-  { name: 'GD30, ley de Nueva York', value: 68.1, bar: 'bg-brand' },
-  { name: 'AL30, ley argentina', value: 64.8, bar: 'bg-brand/30' },
-] as const;
+const pesos = (n: number | null) => (n === null ? 'Sin datos' : `$ ${fixed(n, 2)}`);
 
-export const ParitySpreadCard: React.FC<{ bond: BondDetail }> = ({ bond }) => (
+export const ParitySpreadCard: React.FC<{ bond: BondDetail }> = ({ bond }) => {
+  const parities = [
+    { name: bond.ticker, value: bond.parity.value, bar: 'bg-brand' },
+    ...(bond.counterpart ? [{ name: bond.counterpart.ticker, value: bond.counterpart.parity, bar: 'bg-brand/30' }] : []),
+  ];
+
+  return (
   <div className="space-y-4 sm:space-y-6">
     <Card>
       <h2>Paridad según la ley</h2>
       <dl className="mt-4 space-y-4">
-        {PARITIES.map((p) => (
+        {parities.map((p) => (
           <div key={p.name}>
             <dt className="flex items-baseline justify-between text-sm">
               {p.name}
@@ -26,8 +29,7 @@ export const ParitySpreadCard: React.FC<{ bond: BondDetail }> = ({ bond }) => (
         ))}
       </dl>
       <p className="mt-4 text-[13px] leading-relaxed text-muted">
-        La diferencia es lo que el mercado paga por tener tribunales extranjeros. Suele achicarse cuando la economía se
-        normaliza.
+        La diferencia es lo que el mercado paga por tener tribunales extranjeros.
       </p>
     </Card>
 
@@ -35,9 +37,9 @@ export const ParitySpreadCard: React.FC<{ bond: BondDetail }> = ({ bond }) => (
       <h2>Canje de MEP a cable</h2>
       <dl className="num mt-3 divide-y divide-line text-sm">
         {[
-          ['Dólar MEP implícito', `$ ${fixed(bond.implicitMepDollar, 2)}`],
-          ['Dólar CCL implícito', `$ ${fixed(bond.implicitCclDollar, 2)}`],
-          ['Costo o ganancia del canje', bond.canjeRatio.format()],
+          ['Dólar MEP implícito', pesos(bond.implicitMepDollar)],
+          ['Dólar CCL implícito', pesos(bond.implicitCclDollar)],
+          ['Diferencia', bond.canjeRatio?.format() ?? 'Sin datos'],
         ].map(([term, value]) => (
           <div key={term} className="flex items-baseline justify-between gap-3 py-2.5 last:pb-0">
             <dt className="text-muted">{term}</dt>
@@ -48,3 +50,4 @@ export const ParitySpreadCard: React.FC<{ bond: BondDetail }> = ({ bond }) => (
     </Card>
   </div>
 );
+};

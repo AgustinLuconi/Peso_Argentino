@@ -55,7 +55,7 @@ export const InteractiveYieldCalculator: React.FC<{ bond: BondDetail }> = ({
               Calculadora interactiva de rendimiento y flujo de fondos
             </h3>
             <p className="text-muted text-xs">
-              Simula tu retorno en dólares cobrando todos los cupones y amortizaciones hasta 2030
+              Simula tu retorno en dólares cobrando todos los cupones y amortizaciones hasta el {bond.maturityDate}
             </p>
           </div>
         </div>
@@ -163,7 +163,7 @@ export const InteractiveYieldCalculator: React.FC<{ bond: BondDetail }> = ({
                 }`}
               >
                 {currency === 'USD'
-                  ? `US$ ${p.toLocaleString()}`
+                  ? `US$ ${p.toLocaleString('es-AR')}`
                   : `$ ${fixed(p / 1000000, 1)}M`}
               </button>
             ))}

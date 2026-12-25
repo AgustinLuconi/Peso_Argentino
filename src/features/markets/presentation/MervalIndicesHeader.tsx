@@ -1,20 +1,31 @@
 import React from 'react';
-import { MarketIndexData } from '../application/MarketRepositoryPort';
+import { AnimatedNumber } from '@core/ui/components/AnimatedNumber';
 import { TrendIndicator } from '@core/ui/components/TrendIndicator';
 import { fixed } from '@core/utils/format';
+import { MarketIndexData } from '../application/MarketRepositoryPort';
+import { formatAsOf, NO_DATA } from './marketFormat';
 
-export const MervalIndicesHeader: React.FC<{ indices: MarketIndexData[] }> = ({ indices }) => (
+const PREFIX = { ARS: '$ ', USD: 'US$ ' } as const;
+
+export const MervalIndicesHeader: React.FC<{ indices: readonly MarketIndexData[] }> = ({ indices }) => (
   <div className="app-card-surface overflow-hidden">
-    <dl className="grid sm:grid-cols-2 xl:grid-cols-4 gap-px bg-line">
+    <dl className="grid grid-cols-2 xl:grid-cols-4 gap-px bg-line">
       {indices.map((index) => (
-        <div key={index.name} className="bg-card p-4 sm:p-5">
-          <dt className="flex items-baseline justify-between gap-3 text-[13px] text-muted">
-            {index.name}
-            <TrendIndicator value={index.variation24h} />
-          </dt>
-          <dd className="num mt-1 text-2xl font-semibold">{fixed(index.value, 2)}</dd>
-          <dd className="num mt-1 text-xs text-faint">
-            Volumen del día: {index.currency === 'USD' ? 'US$' : '$'} {fixed(index.volumeTotal / 1_000_000, 0)} M
+        <div key={index.name} className="bg-card p-4 sm:p-5 min-w-0">
+          <dt className="text-[13px] text-muted">{index.name}</dt>
+          <dd className="mt-1 text-lg sm:text-2xl font-semibold">
+            {index.value === null ? (
+              <span className="text-base font-medium text-faint">{NO_DATA}</span>
+            ) : (
+              <AnimatedNumber
+                value={index.value}
+                format={(n) => `${index.currency ? PREFIX[index.currency] : ''}${fixed(n, n >= 100_000 ? 0 : 2)}`}
+              />
+            )}
+          </dd>
+          <dd className="num mt-1 flex flex-wrap items-baseline gap-x-2 text-xs text-faint">
+            {index.variation24h !== null && <TrendIndicator value={index.variation24h} size="sm" />}
+            {formatAsOf(index.asOf)}
           </dd>
         </div>
       ))}

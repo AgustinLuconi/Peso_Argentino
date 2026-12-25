@@ -1,89 +1,94 @@
-import { globalCache } from '../../core/cache/MemoryCache';
+import { buildSchedule, computeBondMetrics, SOVEREIGN_BONDS } from '../markets/bondMath';
+import { getPanel } from '../markets/marketSources';
 
 export interface CashFlowItemDto {
-  paymentDate: string;
-  amortizationPercent: number;
-  interestRateAnnualPercent: number;
-  amortizationAmountUsd: number;
-  interestAmountUsd: number;
-  totalCashFlowUsd: number;
-  residualPrincipalUsd: number;
-  status: 'paid' | 'upcoming';
+  readonly paymentDate: string;
+  readonly amortizationPercent: number;
+  readonly interestRateAnnualPercent: number;
+  readonly amortizationAmountUsd: number;
+  readonly interestAmountUsd: number;
+  readonly totalCashFlowUsd: number;
+  readonly residualPrincipalUsd: number;
+  readonly status: 'paid' | 'upcoming' | 'future';
 }
 
 export interface BondDetailDto {
-  ticker: string;
-  name: string;
-  isin: string;
-  law: string;
-  issuer: string;
-  currency: string;
-  emissionDate: string;
-  maturityDate: string;
-  currentPriceUsd: number;
-  currentPriceArs: number;
-  tirPercent: number;
-  parityPercent: number;
-  currentYieldPercent: number;
-  modifiedDurationYears: number;
-  nextPaymentDate: string;
-  nextPaymentAmountUsd: number;
-  outstandingPrincipalUsd: number;
-  cashFlows: CashFlowItemDto[];
+  readonly version: 2;
+  readonly ticker: string;
+  readonly name: string;
+  readonly isin: string | null;
+  readonly law: string;
+  readonly issuer: string;
+  readonly emissionDate: string;
+  readonly maturityDate: string;
+  readonly currentPriceUsd: number;
+  /** `null` si no hubo precio en pesos o en dólar cable. */
+  readonly currentPriceArs: number | null;
+  readonly currentPriceCable: number | null;
+  readonly tirPercent: number;
+  readonly parityPercent: number;
+  readonly modifiedDurationYears: number;
+  readonly couponPercent: number;
+  readonly technicalValueUsd: number;
+  readonly accruedInterestUsd: number;
+  /** El mismo bono bajo la otra ley. */
+  readonly counterpart: { readonly ticker: string; readonly parityPercent: number } | null;
+  readonly source: 'data912';
+  readonly asOf: string;
+  readonly cashFlows: readonly CashFlowItemDto[];
 }
 
+const toLocalDate = (iso: string) => iso.split('-').reverse().join('/');
+
 export class BondDetailService {
-  private static readonly TTL_MS = 5 * 60 * 1000; // 5 mins
+  static async getBondDetail(ticker: string): Promise<BondDetailDto | null> {
+    const bond = SOVEREIGN_BONDS.find((b) => b.ticker === ticker.trim().toUpperCase());
+    const panel = await getPanel('arg_bonds');
+    const price = bond && panel?.data.get(`${bond.ticker}D`)?.price;
+    if (!bond || !panel || !price) return null;
 
-  static async getBondDetail(ticker: string = 'AL30'): Promise<BondDetailDto> {
-    const key = `bond_detail_${ticker.toUpperCase()}`;
+    const metrics = computeBondMetrics(bond.year, price);
+    if (!metrics) return null;
 
-    return globalCache.getOrSet(
-      key,
-      async () => {
-        const isAL30 = ticker.toUpperCase() === 'AL30';
-        const isGD30 = ticker.toUpperCase() === 'GD30';
+    const today = new Date().toISOString().slice(0, 10);
+    const schedule = buildSchedule(bond.year);
+    const nextDate = schedule.find((p) => p.date > today)?.date;
 
-        const cashFlows: CashFlowItemDto[] = [
-          { paymentDate: '09/07/2024', amortizationPercent: 4.0, interestRateAnnualPercent: 0.75, amortizationAmountUsd: 4.0, interestAmountUsd: 0.38, totalCashFlowUsd: 4.38, residualPrincipalUsd: 96.0, status: 'paid' },
-          { paymentDate: '09/01/2025', amortizationPercent: 8.0, interestRateAnnualPercent: 0.75, amortizationAmountUsd: 8.0, interestAmountUsd: 0.36, totalCashFlowUsd: 8.36, residualPrincipalUsd: 88.0, status: 'paid' },
-          { paymentDate: '09/07/2025', amortizationPercent: 8.0, interestRateAnnualPercent: 0.75, amortizationAmountUsd: 8.0, interestAmountUsd: 0.33, totalCashFlowUsd: 8.33, residualPrincipalUsd: 80.0, status: 'upcoming' },
-          { paymentDate: '09/01/2026', amortizationPercent: 8.0, interestRateAnnualPercent: 0.75, amortizationAmountUsd: 8.0, interestAmountUsd: 0.3, totalCashFlowUsd: 8.3, residualPrincipalUsd: 72.0, status: 'upcoming' },
-          { paymentDate: '09/07/2026', amortizationPercent: 8.0, interestRateAnnualPercent: 0.75, amortizationAmountUsd: 8.0, interestAmountUsd: 0.27, totalCashFlowUsd: 8.27, residualPrincipalUsd: 64.0, status: 'upcoming' },
-          { paymentDate: '09/01/2027', amortizationPercent: 8.0, interestRateAnnualPercent: 0.75, amortizationAmountUsd: 8.0, interestAmountUsd: 0.24, totalCashFlowUsd: 8.24, residualPrincipalUsd: 56.0, status: 'upcoming' },
-          { paymentDate: '09/07/2027', amortizationPercent: 8.0, interestRateAnnualPercent: 0.75, amortizationAmountUsd: 8.0, interestAmountUsd: 0.21, totalCashFlowUsd: 8.21, residualPrincipalUsd: 48.0, status: 'upcoming' },
-          { paymentDate: '09/01/2028', amortizationPercent: 8.0, interestRateAnnualPercent: 0.75, amortizationAmountUsd: 8.0, interestAmountUsd: 0.18, totalCashFlowUsd: 8.18, residualPrincipalUsd: 40.0, status: 'upcoming' },
-          { paymentDate: '09/07/2028', amortizationPercent: 8.0, interestRateAnnualPercent: 0.75, amortizationAmountUsd: 8.0, interestAmountUsd: 0.15, totalCashFlowUsd: 8.15, residualPrincipalUsd: 32.0, status: 'upcoming' },
-          { paymentDate: '09/01/2029', amortizationPercent: 8.0, interestRateAnnualPercent: 0.75, amortizationAmountUsd: 8.0, interestAmountUsd: 0.12, totalCashFlowUsd: 8.12, residualPrincipalUsd: 24.0, status: 'upcoming' },
-          { paymentDate: '09/07/2029', amortizationPercent: 8.0, interestRateAnnualPercent: 0.75, amortizationAmountUsd: 8.0, interestAmountUsd: 0.09, totalCashFlowUsd: 8.09, residualPrincipalUsd: 16.0, status: 'upcoming' },
-          { paymentDate: '09/01/2030', amortizationPercent: 8.0, interestRateAnnualPercent: 0.75, amortizationAmountUsd: 8.0, interestAmountUsd: 0.06, totalCashFlowUsd: 8.06, residualPrincipalUsd: 8.0, status: 'upcoming' },
-          { paymentDate: '09/07/2030', amortizationPercent: 8.0, interestRateAnnualPercent: 0.75, amortizationAmountUsd: 8.0, interestAmountUsd: 0.03, totalCashFlowUsd: 8.03, residualPrincipalUsd: 0.0, status: 'upcoming' },
-        ];
+    const twin = SOVEREIGN_BONDS.find((b) => b.year === bond.year && b.law !== bond.law);
+    const twinPrice = twin && panel.data.get(`${twin.ticker}D`)?.price;
+    const twinMetrics = twin && twinPrice ? computeBondMetrics(twin.year, twinPrice) : null;
 
-        return {
-          ticker: isAL30 ? 'AL30' : isGD30 ? 'GD30' : ticker,
-          name: isAL30
-            ? 'Bonos de la Rep. Argentina en USD Step-Up 2030 (Ley Argentina)'
-            : 'Bonos Globales de la Rep. Argentina en USD 2030 (Ley New York)',
-          isin: isAL30 ? 'ARARGE3209Y4' : 'US040114HX11',
-          law: isAL30 ? 'Argentina' : 'Nueva York (Indenture 2016)',
-          issuer: 'República Argentina - Ministerio de Economía',
-          currency: 'USD',
-          emissionDate: '04/09/2020',
-          maturityDate: '09/07/2030',
-          currentPriceUsd: isAL30 ? 72.85 : 77.4,
-          currentPriceArs: isAL30 ? 86800.0 : 92250.0,
-          tirPercent: isAL30 ? 11.45 : 10.25,
-          parityPercent: isAL30 ? 72.85 : 77.4,
-          currentYieldPercent: 1.03,
-          modifiedDurationYears: isAL30 ? 2.15 : 2.22,
-          nextPaymentDate: '09/07/2025',
-          nextPaymentAmountUsd: 8.33,
-          outstandingPrincipalUsd: 88.0,
-          cashFlows,
-        };
-      },
-      BondDetailService.TTL_MS
-    );
+    return {
+      version: 2,
+      ticker: bond.ticker,
+      name: `${bond.law === 'ARGENTINA' ? 'Bonar' : 'Global'} en dólares ${bond.year}`,
+      isin: bond.isin ?? null,
+      law: bond.law === 'ARGENTINA' ? 'Ley argentina' : 'Ley de Nueva York',
+      issuer: 'República Argentina',
+      emissionDate: '04/09/2020',
+      maturityDate: toLocalDate(schedule[schedule.length - 1].date),
+      currentPriceUsd: price,
+      currentPriceArs: panel.data.get(bond.ticker)?.price ?? null,
+      currentPriceCable: panel.data.get(`${bond.ticker}C`)?.price ?? null,
+      tirPercent: metrics.tir,
+      parityPercent: metrics.parity,
+      modifiedDurationYears: metrics.modifiedDuration,
+      couponPercent: metrics.currentCoupon,
+      technicalValueUsd: metrics.technicalValue,
+      accruedInterestUsd: metrics.accruedInterest,
+      counterpart: twin && twinMetrics ? { ticker: twin.ticker, parityPercent: twinMetrics.parity } : null,
+      source: 'data912',
+      asOf: panel.asOf,
+      cashFlows: schedule.map((p) => ({
+        paymentDate: toLocalDate(p.date),
+        amortizationPercent: p.amortization,
+        interestRateAnnualPercent: p.annualRate,
+        amortizationAmountUsd: p.amortization,
+        interestAmountUsd: p.interest,
+        totalCashFlowUsd: p.interest + p.amortization,
+        residualPrincipalUsd: p.residualAfter,
+        status: p.date <= today ? 'paid' : p.date === nextDate ? 'upcoming' : 'future',
+      })),
+    };
   }
 }

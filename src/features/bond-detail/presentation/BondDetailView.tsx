@@ -1,20 +1,27 @@
 import React, { useEffect, useState } from 'react';
-import { Loader } from '@core/ui/components/Loader';
-import { BondHeaderMetrics } from './BondHeaderMetrics';
-import { InteractiveYieldCalculator } from './InteractiveYieldCalculator';
-import { CashFlowScheduleTable } from './CashFlowScheduleTable';
-import { ParitySpreadCard } from './ParitySpreadCard';
-import { GetBondDetailUseCase } from '../application/GetBondDetailUseCase';
-import { BackendBondRepository } from '../infrastructure/BackendBondRepository';
-import { BondDetail } from '../domain/BondDetail';
 import { Button } from '@core/ui/components/Button';
+import { Loader } from '@core/ui/components/Loader';
+import { LoadError } from '@core/ui/components/LoadError';
 import { PageHeader } from '@core/ui/components/PageHeader';
-import { Segmented } from '@core/ui/components/Segmented';
+import { BondDetail } from '../domain/BondDetail';
+import { BackendBondRepository } from '../infrastructure/BackendBondRepository';
+import { BondHeaderMetrics } from './BondHeaderMetrics';
+import { CashFlowScheduleTable } from './CashFlowScheduleTable';
+import { InteractiveYieldCalculator } from './InteractiveYieldCalculator';
+import { ParitySpreadCard } from './ParitySpreadCard';
 
 const BONDS = [
-  { id: 'AL30', label: 'AL30, ley argentina' },
-  { id: 'GD30', label: 'GD30, ley de Nueva York' },
-];
+  { law: 'Ley argentina', tickers: ['AL29', 'AL30', 'AL35', 'AE38', 'AL41'] },
+  { law: 'Ley de Nueva York', tickers: ['GD29', 'GD30', 'GD35', 'GD38', 'GD41', 'GD46'] },
+] as const;
+
+const SECTION_IDS: Readonly<Record<string, string>> = {
+  calc: 'bond-calc-section',
+  waterfall: 'bond-waterfall-section',
+  schedule: 'bond-schedule-section',
+};
+
+const repository = new BackendBondRepository();
 
 export const BondDetailView: React.FC<{
   initialTicker?: string;
@@ -23,82 +30,92 @@ export const BondDetailView: React.FC<{
 }> = ({ initialTicker = 'AL30', onBackToMarkets, activeSubItem }) => {
   const [ticker, setTicker] = useState(initialTicker);
   const [bond, setBond] = useState<BondDetail | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [hasFailed, setHasFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (activeSubItem) {
-      if (activeSubItem === 'calc') {
-        document.getElementById('bond-calc-section')?.scrollIntoView({ behavior: 'smooth' });
-      } else if (activeSubItem === 'waterfall') {
-        document.getElementById('bond-waterfall-section')?.scrollIntoView({ behavior: 'smooth' });
-      } else if (activeSubItem === 'schedule') {
-        document.getElementById('bond-schedule-section')?.scrollIntoView({ behavior: 'smooth' });
-      }
-    }
-  }, [activeSubItem]);
+    let alive = true;
+    setHasFailed(false);
+    repository
+      .getBondByTicker(ticker)
+      .then((result) => alive && setBond(result))
+      .catch((error) => {
+        console.warn('[BondDetailView]', error);
+        if (!alive) return;
+        setBond(null);
+        setHasFailed(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [ticker, attempt]);
 
-  const fetchBond = async (bondTicker: string) => {
-    if (!bond) {
-      setLoading(true);
-    }
-    try {
-      const repo = new BackendBondRepository();
-      const useCase = new GetBondDetailUseCase(repo);
-      const result = await useCase.execute(bondTicker);
-      if (result) {
-        setBond(result);
-      }
-    } catch (err) {
-      console.error(`[BondDetailView] Error fetching bond details for ${bondTicker}:`, err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  const isReady = bond !== null;
   useEffect(() => {
-    fetchBond(ticker);
-  }, [ticker]);
+    if (isReady && activeSubItem) document.getElementById(SECTION_IDS[activeSubItem])?.scrollIntoView();
+  }, [activeSubItem, isReady]);
 
-  if (loading || !bond) {
-    return (
-      <Loader label={`Calculando estructura financiera del bono ${ticker}`} />
-    );
-  }
+  const time = bond && new Date(bond.asOf).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
 
   return (
     <div className="space-y-6 animate-page-enter">
       <PageHeader
-        title={bond.ticker}
-        subtitle={`${bond.name}. Emisor: ${bond.issuer}. ISIN ${bond.isin}.`}
+        title={bond ? `${bond.ticker} rinde ${bond.tir.format({ showSign: false, decimals: 1 })} anual en dólares` : ticker}
+        subtitle={
+          bond
+            ? `${bond.name}, ${bond.law.toLowerCase()}.${bond.isin ? ` ISIN ${bond.isin}.` : ''} Precio de ${bond.source}, consultado a las ${time}.`
+            : 'Bono del Tesoro en dólares'
+        }
         actions={
           <>
-            <Segmented options={BONDS} value={ticker} onChange={setTicker} label="Bono" />
+            <select
+              value={ticker}
+              onChange={(e) => setTicker(e.target.value)}
+              aria-label="Elegir bono"
+              className="app-input-control h-9 !w-auto font-medium"
+            >
+              {BONDS.map((group) => (
+                <optgroup key={group.law} label={group.law}>
+                  {group.tickers.map((t) => (
+                    <option key={t}>{t}</option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
             {onBackToMarkets && (
               <Button variant="outline" size="sm" onClick={onBackToMarkets}>
-                Ver todos los bonos
+                Comparar bonos
               </Button>
             )}
           </>
         }
       />
 
-      {/* Primary Quantitative Header Metrics */}
-      <BondHeaderMetrics bond={bond} />
+      {hasFailed && (
+        <LoadError
+          title={`No tenemos el precio de ${ticker}`}
+          detail="Sin un precio real no podemos calcular su rendimiento. Probá de nuevo en un minuto o elegí otro bono."
+          onRetry={() => setAttempt((n) => n + 1)}
+        />
+      )}
+      {!hasFailed && !bond && <Loader label={`Buscando el precio de ${ticker}`} />}
 
-      {/* Interactive Yield Calculator */}
-      <div id="bond-calc-section">
-        <InteractiveYieldCalculator bond={bond} />
-      </div>
-
-      {/* Secondary Analysis Grid */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 sm:gap-6">
-        <div id="bond-waterfall-section" className="xl:col-span-1 min-w-0">
-          <ParitySpreadCard bond={bond} />
-        </div>
-        <div id="bond-schedule-section" className="xl:col-span-2 min-w-0">
-          <CashFlowScheduleTable cashFlows={bond.cashFlows} />
-        </div>
-      </div>
+      {bond && (
+        <>
+          <BondHeaderMetrics bond={bond} />
+          <div id="bond-calc-section">
+            <InteractiveYieldCalculator bond={bond} />
+          </div>
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 sm:gap-6">
+            <div id="bond-waterfall-section" className="min-w-0">
+              <ParitySpreadCard bond={bond} />
+            </div>
+            <div id="bond-schedule-section" className="xl:col-span-2 min-w-0">
+              <CashFlowScheduleTable cashFlows={bond.cashFlows} />
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 };

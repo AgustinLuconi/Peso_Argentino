@@ -28,5 +28,13 @@ jobs:
       - name: 🔍 Compilación TypeScript & Bundle Vite
         run: npm run build
 
+      - name: 🧪 Pruebas
+        run: npm test
+
+      - name: 📈 Fuentes de mercado en vivo
+        # Depende de servicios externos: informa, pero no bloquea
+        continue-on-error: true
+        run: npm run --silent check:mercado | tee -a $GITHUB_STEP_SUMMARY
+
       - name: ✅ Reportar estado exitoso
         run: echo "🎉 Build completado con 0 errores TypeScript y bundle de producción generado exitosamente." >> $GITHUB_STEP_SUMMARY

@@ -1,224 +1,108 @@
-import React, { useEffect, useState, useRef } from 'react';
-import { Loader } from '@core/ui/components/Loader';
-import { MervalIndicesHeader } from './MervalIndicesHeader';
-import { MarketAssetTable } from './MarketAssetTable';
-import { AssetAnalysisModal } from './AssetAnalysisModal';
-import { LecapsCurveView } from './LecapsCurveView';
-import { SovereignBondsCurveView } from './SovereignBondsCurveView';
-import { CerBondsCurveView } from './CerBondsCurveView';
-import { GetMarketAssetsUseCase } from '../application/GetMarketAssetsUseCase';
-import { BackendMarketRepository } from '../infrastructure/BackendMarketRepository';
-import { MarketAssetsDto } from '../application/MarketRepositoryPort';
-import { Tabs } from '@core/ui/components/Tabs';
+import React, { useEffect, useRef, useState } from 'react';
 import { Card } from '@core/ui/components/Card';
+import { Loader } from '@core/ui/components/Loader';
+import { LoadError } from '@core/ui/components/LoadError';
 import { PageHeader } from '@core/ui/components/PageHeader';
-import { BarChart2 } from 'lucide-react';
+import { Tabs } from '@core/ui/components/Tabs';
+import { AssetCategory } from '../domain/MarketAsset';
+import { AssetAnalysisModal } from './AssetAnalysisModal';
+import { LecapsPanel } from './LecapsCurveView';
+import { MarketAssetTable } from './MarketAssetTable';
+import { MervalIndicesHeader } from './MervalIndicesHeader';
+import { SovereignBondsCurveView } from './SovereignBondsCurveView';
+import { useMarkets } from './useMarkets';
+
+type TabId = AssetCategory | 'lecaps';
+
+const TABS = [
+  { id: 'panel-lider', label: 'Panel líder' },
+  { id: 'panel-general', label: 'Panel general' },
+  { id: 'cedears', label: 'CEDEARs' },
+  { id: 'adrs', label: 'En Estados Unidos' },
+  { id: 'bonos-usd', label: 'Bonos en dólares' },
+  { id: 'lecaps', label: 'Lecaps' },
+  { id: 'bonos-pesos', label: 'Bonos CER' },
+  { id: 'commodities', label: 'Commodities' },
+  { id: 'bonos-extranjeros', label: 'Bonos extranjeros' },
+  { id: 'cripto-divisas', label: 'Cripto y divisas' },
+] as const satisfies readonly { id: TabId; label: string }[];
+
+const NOTES: Partial<Record<TabId, string>> = {
+  'cripto-divisas': 'De las monedas mostramos solo el precio: DolarApi no publica cuánto variaron.',
+  'bonos-pesos': 'Ajustan por inflación (CER). Todavía no calculamos su tasa real, así que mostramos precio y variaciones.',
+  commodities: 'Los granos cotizan en centavos por bushel en Chicago; los pasamos a dólares por tonelada.',
+};
 
 export const MarketsView: React.FC<{
   onSelectBondDetail?: (ticker: string) => void;
   activeSubItem?: string | null;
 }> = ({ onSelectBondDetail, activeSubItem }) => {
-  const [data, setData] = useState<MarketAssetsDto | null>(null);
-  const [activeTab, setActiveTab] = useState('panel-lider');
-  const [loading, setLoading] = useState(true);
-  const [selectedAnalysisTicker, setSelectedAnalysisTicker] = useState<string | null>(null);
+  const { data, hasFailed, retry } = useMarkets();
+  const [activeTab, setActiveTab] = useState<TabId>('panel-lider');
+  const [analysisTicker, setAnalysisTicker] = useState<string | null>(null);
   const explorerRef = useRef<HTMLDivElement>(null);
+  const isReady = data !== null;
 
-  const repo = new BackendMarketRepository();
-  const useCase = new GetMarketAssetsUseCase(repo);
-
-  const fetchMarkets = async () => {
-    if (!data) {
-      setLoading(true);
-    }
-
-    try {
-      const result = await useCase.execute();
-      if (result) {
-        setData(result);
-      }
-    } catch (err) {
-      console.error('[MarketsView] Error fetching markets data:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  // Enlaces directos desde el menú y el buscador
   useEffect(() => {
-    fetchMarkets();
-  }, []);
+    const tab = TABS.find((t) => t.id === activeSubItem);
+    if (!tab) return;
+    setActiveTab(tab.id);
+    if (isReady) explorerRef.current?.scrollIntoView();
+  }, [activeSubItem, isReady]);
 
-  // Handle deep-linking from sub-menu
-  useEffect(() => {
-    if (activeSubItem) {
-      if (
-        activeSubItem === 'panel-lider' ||
-        activeSubItem === 'panel-general' ||
-        activeSubItem === 'adrs' ||
-        activeSubItem === 'cedears' ||
-        activeSubItem === 'bonos-usd' ||
-        activeSubItem === 'bonos-pesos' ||
-        activeSubItem === 'curva-lecaps' ||
-        activeSubItem === 'bonos-extranjeros' ||
-        activeSubItem === 'commodities' ||
-        activeSubItem === 'cripto-divisas'
-      ) {
-        setActiveTab(activeSubItem);
-        setTimeout(() => {
-          explorerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }, 100);
-      } else if (activeSubItem === 'lecaps') {
-        setActiveTab('curva-lecaps');
-        setTimeout(() => {
-          explorerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }, 100);
-      } else if (activeSubItem === 'merval') {
-        setActiveTab('panel-lider');
-        setTimeout(() => {
-          explorerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }, 100);
-      } else if (activeSubItem === 'bonds') {
-        setActiveTab('bonos-usd');
-        setTimeout(() => {
-          explorerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }, 100);
-      }
-    }
-  }, [activeSubItem]);
-
-  if (loading || !data) {
-    return (
-      <Loader label="Cargando cotizaciones y análisis en vivo del mercado de capitales" />
+  if (!data) {
+    return hasFailed ? (
+      <LoadError
+        title="No pudimos traer las cotizaciones"
+        detail="El servidor no respondió. Si estuvo un rato sin uso, puede tardar un minuto en despertarse."
+        onRetry={retry}
+      />
+    ) : (
+      <Loader label="Buscando las cotizaciones" />
     );
   }
 
-  // Filtrado por categorías de mercado
-  const panelLider = data.assets.filter((a) => a.category === 'panel-lider');
-  const panelGeneral = data.assets.filter((a) => a.category === 'panel-general');
-  const adrs = data.assets.filter((a) => a.category === 'adrs');
-  const cedears = data.assets.filter((a) => a.category === 'cedears');
-  const bondsUsd = data.assets.filter((a) => a.category === 'bonos-usd');
-  const bondsPesos = data.assets.filter((a) => a.category === 'bonos-pesos');
-  const bondsForeign = data.assets.filter((a) => a.category === 'bonos-extranjeros');
-  const commodities = data.assets.filter((a) => a.category === 'commodities');
-  const criptoDivisas = data.assets.filter((a) => a.category === 'cripto-divisas');
-
-  const tabList = [
-    { id: 'panel-lider', label: 'Panel líder', count: panelLider.length },
-    { id: 'panel-general', label: 'Panel general', count: panelGeneral.length },
-    { id: 'curva-lecaps', label: 'Curva de Lecaps' },
-    { id: 'adrs', label: 'ADRs', count: adrs.length },
-    { id: 'cedears', label: 'CEDEARs', count: cedears.length },
-    { id: 'bonos-usd', label: 'Bonos en dólares', count: bondsUsd.length },
-    { id: 'bonos-pesos', label: 'Bonos en pesos y CER', count: bondsPesos.length },
-    { id: 'bonos-extranjeros', label: 'Bonos extranjeros', count: bondsForeign.length },
-    { id: 'commodities', label: 'Commodities', count: commodities.length },
-    { id: 'cripto-divisas', label: 'Cripto y divisas', count: criptoDivisas.length },
-  ];
+  const assets = data.assets.filter((a) => a.category === activeTab && a.tem === undefined);
 
   return (
     <div className="space-y-6 animate-page-enter">
-      {/* Header Banner */}
       <PageHeader
         title="Acciones, bonos y commodities"
-        subtitle="Cotizaciones de BYMA y Nueva York, con curvas de rendimiento y análisis por activo."
+        subtitle="Precios de la bolsa argentina y de Nueva York. Tocá un activo para ver su ficha."
       />
 
-      {/* Merval Big Indices Header Cards */}
       <MervalIndicesHeader indices={data.indices} />
 
-      {/* Main Asset Explorer Tabs */}
-      <div ref={explorerRef} id="markets-explorer-section">
-        <Card className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h2 className="font-semibold flex items-center gap-2">
-                <BarChart2 size={18} className="text-brand" />
-                Todos los activos
-              </h2>
-              <p className="text-muted text-xs">
-                Elegí un panel y tocá Análisis para ver la ficha de un activo.
-              </p>
-            </div>
-          </div>
-
+      <div ref={explorerRef}>
+        <Card className="space-y-5">
           <Tabs
-            tabs={tabList}
+            tabs={[...TABS]}
             activeTab={activeTab}
-            onChange={setActiveTab}
+            onChange={(id) => setActiveTab(TABS.find((t) => t.id === id)?.id ?? 'panel-lider')}
           />
-
-          <div className="pt-2">
-            {activeTab === 'curva-lecaps' && (
-              <LecapsCurveView />
-            )}
-
-            {activeTab === 'panel-lider' && (
-              <MarketAssetTable
-                assets={panelLider}
-                onOpenAnalysis={(ticker) => setSelectedAnalysisTicker(ticker)}
-              />
-            )}
-
-            {activeTab === 'panel-general' && (
-              <MarketAssetTable
-                assets={panelGeneral}
-                onOpenAnalysis={(ticker) => setSelectedAnalysisTicker(ticker)}
-              />
-            )}
-
-            {activeTab === 'adrs' && (
-              <MarketAssetTable
-                assets={adrs}
-                onOpenAnalysis={(ticker) => setSelectedAnalysisTicker(ticker)}
-              />
-            )}
-
-            {activeTab === 'cedears' && (
-              <MarketAssetTable
-                assets={cedears}
-                onOpenAnalysis={(ticker) => setSelectedAnalysisTicker(ticker)}
-              />
-            )}
-
-            {activeTab === 'bonos-usd' && (
-              <SovereignBondsCurveView onSelectBondDetail={onSelectBondDetail} />
-            )}
-
-            {activeTab === 'bonos-pesos' && (
-              <CerBondsCurveView />
-            )}
-
-            {activeTab === 'bonos-extranjeros' && (
-              <MarketAssetTable
-                assets={bondsForeign}
-                showBondMetrics={true}
-                onOpenAnalysis={(ticker) => setSelectedAnalysisTicker(ticker)}
-              />
-            )}
-
-            {activeTab === 'commodities' && (
-              <MarketAssetTable
-                assets={commodities}
-                onOpenAnalysis={(ticker) => setSelectedAnalysisTicker(ticker)}
-              />
-            )}
-
-            {activeTab === 'cripto-divisas' && (
-              <MarketAssetTable
-                assets={criptoDivisas}
-                onOpenAnalysis={(ticker) => setSelectedAnalysisTicker(ticker)}
-              />
-            )}
-          </div>
+          {data.pendingHistory > 0 && (
+            <p role="status" className="num text-[13px] text-muted">
+              Descargando el historial de {data.pendingHistory} activos. Las variaciones de 30 días y 1 año aparecen solas
+              en unos minutos.
+            </p>
+          )}
+          {activeTab === 'lecaps' ? (
+            <LecapsPanel assets={data.assets} />
+          ) : activeTab === 'bonos-usd' ? (
+            <SovereignBondsCurveView bonds={assets} onSelect={setAnalysisTicker} onOpenBond={onSelectBondDetail} />
+          ) : (
+            <MarketAssetTable key={activeTab} assets={assets} onSelect={setAnalysisTicker} exportName={activeTab} />
+          )}
+          {NOTES[activeTab] && <p className="text-[13px] text-muted max-w-[75ch]">{NOTES[activeTab]}</p>}
         </Card>
+        <p className="mt-3 text-[13px] text-muted max-w-[90ch]">
+          Los precios tienen demora y no sirven para operar. Debajo de cada uno figura su fuente. data912 no informa la hora
+          de la operación: la que ves es la de nuestra consulta.
+        </p>
       </div>
 
-      {/* Asset Analysis Modal */}
-      <AssetAnalysisModal
-        ticker={selectedAnalysisTicker}
-        onClose={() => setSelectedAnalysisTicker(null)}
-      />
+      <AssetAnalysisModal ticker={analysisTicker} onClose={() => setAnalysisTicker(null)} />
     </div>
   );
 };

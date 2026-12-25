@@ -136,9 +136,9 @@ export class LocalFinancialNlpAdapter {
       suggestions.push('¿Cómo funciona la curva de Lecaps?', '¿Cuánto rinde una billetera virtual como Mercado Pago?', '¿Qué es el dólar MEP implícito?');
     } else if (query.includes('al30') || query.includes('gd30') || query.includes('bono') || query.includes('paridad')) {
       reply = `**Análisis Comparativo AL30 vs GD30:**
-* **AL30 (Ley Local):** Cotiza con paridad de aprox. **64.8% - 72.8%** y TIR del **11.4%**. Mayor liquidez en el mercado local BYMA para liquidación de dólar MEP.
-* **GD30 (Ley Nueva York):** Cotiza con paridad superior de **68.1% - 77.4%** y TIR del **10.2%**. Brinda mayor protección jurídica internacional ante litigios.
-* **Spread de Legislación:** El spread entre ambos títulos (~4-5%) se ha comprimido debido a la percepción de solvencia y disciplina fiscal del Tesoro.`;
+* **AL30 (ley argentina):** es el más operado en BYMA y el que más se usa para comprar dólar MEP.
+* **GD30 (ley de Nueva York):** paga lo mismo en las mismas fechas, pero ante un litigio se recurre a tribunales extranjeros. Por eso suele cotizar más caro y rendir menos.
+* **Precio, TIR y paridad de hoy:** los encontrás en la Calculadora de bonos, con la fuente y la hora de consulta.`;
       suggestions.push('¿Cuál es el cronograma de amortización del AL30?', '¿Qué es el ratio de canje MEP vs Cable?', '¿Cómo se calcula la TIR de un bono?');
     } else if (query.includes('rigi') || query.includes('ley bases') || query.includes('inversion')) {
       reply = `**Régimen de Incentivo para Grandes Inversiones (RIGI - Ley 27.742):**
