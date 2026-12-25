@@ -29,7 +29,8 @@ const TABS = [
 
 const NOTES: Partial<Record<TabId, string>> = {
   'cripto-divisas': 'De las monedas mostramos solo el precio: DolarApi no publica cuánto variaron.',
-  'bonos-pesos': 'Ajustan por inflación (CER). Todavía no calculamos su tasa real, así que mostramos precio y variaciones.',
+  'bonos-pesos':
+    'Ajustan por inflación (CER). Todavía no calculamos su tasa real, así que mostramos precio y variaciones. El TX28 y el DICP devuelven capital en cuotas: parte de la baja de su precio se debe a eso, no a una pérdida.',
   commodities: 'Los granos cotizan en centavos por bushel en Chicago; los pasamos a dólares por tonelada.',
 };
 
