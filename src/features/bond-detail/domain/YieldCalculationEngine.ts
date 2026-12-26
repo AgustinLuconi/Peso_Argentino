@@ -26,7 +26,8 @@ export class YieldCalculationEngine {
     let costUsd: number;
 
     if (currency === 'ARS') {
-      nominalBonds = (amount / bond.priceArs.amount) * 100;
+      // Sin precio en pesos no se puede simular una compra en pesos
+      nominalBonds = bond.priceArs ? (amount / bond.priceArs.amount) * 100 : 0;
       costUsd = (nominalBonds / 100) * bond.priceMep.amount;
     } else {
       nominalBonds = (amount / bond.priceMep.amount) * 100;

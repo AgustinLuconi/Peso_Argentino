@@ -1,296 +1,116 @@
 import React, { useEffect, useState } from 'react';
-import { decimal } from '@core/utils/format';
-import { X, Sparkles, TrendingUp, TrendingDown, Activity, ShieldAlert, Award, Compass } from 'lucide-react';
-import { Button } from '@core/ui/components/Button';
-import { Badge } from '@core/ui/components/Badge';
+import { Sparkles } from 'lucide-react';
 import { useApp } from '@app/providers/AppContext';
+import { Button } from '@core/ui/components/Button';
+import { Modal } from '@core/ui/components/Modal';
+import { TrendIndicator } from '@core/ui/components/TrendIndicator';
+import { decimal, fixed } from '@core/utils/format';
+import { AssetAnalysis } from '../application/MarketRepositoryPort';
 import { BackendMarketRepository } from '../infrastructure/BackendMarketRepository';
+import { formatSource, formatValue, NO_DATA } from './marketFormat';
 
-export interface AssetAnalysisModalProps {
-  ticker: string | null;
-  onClose: () => void;
-}
+const repository = new BackendMarketRepository();
 
-export const AssetAnalysisModal: React.FC<AssetAnalysisModalProps> = ({ ticker, onClose }) => {
-  const [data, setData] = useState<any | null>(null);
-  const [loading, setLoading] = useState(true);
+type State =
+  | { readonly kind: 'loading' }
+  | { readonly kind: 'error' }
+  | { readonly kind: 'ready'; readonly asset: AssetAnalysis };
+
+const change = (value: number | null) =>
+  value === null ? <span className="text-sm font-medium text-faint">{NO_DATA}</span> : <TrendIndicator value={value} className="!text-base" />;
+
+const rsiNote = (rsi: number) => (rsi >= 70 ? 'sobrecompra' : rsi <= 30 ? 'sobreventa' : 'neutral');
+
+export const AssetAnalysisModal: React.FC<{ ticker: string | null; onClose: () => void }> = ({ ticker, onClose }) => {
   const { setIsAiModalOpen } = useApp();
+  const [state, setState] = useState<State>({ kind: 'loading' });
 
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    if (ticker) {
-      document.body.style.overflow = 'hidden';
-      window.addEventListener('keydown', handleKeyDown);
-      setLoading(true);
-      const repo = new BackendMarketRepository();
-      repo.getAssetAnalysis(ticker).then((res) => {
-        setData(res);
-        setLoading(false);
-      });
-    }
+    if (!ticker) return;
+    let alive = true;
+    setState({ kind: 'loading' });
+    repository
+      .getAssetAnalysis(ticker)
+      .then((asset) => alive && setState({ kind: 'ready', asset }))
+      .catch(() => alive && setState({ kind: 'error' }));
     return () => {
-      document.body.style.overflow = 'unset';
-      window.removeEventListener('keydown', handleKeyDown);
+      alive = false;
     };
-  }, [ticker, onClose]);
+  }, [ticker]);
 
-  if (!ticker) return null;
-
-  const handleAskAi = () => {
-    onClose();
-    setIsAiModalOpen(true);
-  };
+  const asset = state.kind === 'ready' ? state.asset : null;
+  const facts: readonly (readonly [string, React.ReactNode])[] = asset
+    ? [
+        ['Día', change(asset.variation24h)],
+        ['30 días', change(asset.variationMonth)],
+        ['1 año', change(asset.variationYear)],
+        ['RSI de 14 ruedas', asset.rsi14 === null ? NO_DATA : `${decimal(asset.rsi14)}, ${rsiNote(asset.rsi14)}`],
+        ['Mínimo de 1 año', formatValue(asset, asset.low52w)],
+        ['Máximo de 1 año', formatValue(asset, asset.high52w)],
+        ...(asset.tirPercent !== undefined ? [['TIR anual', `${fixed(asset.tirPercent, 2)}%`] as const] : []),
+        ...(asset.parityPercent !== undefined ? [['Paridad', `${fixed(asset.parityPercent, 1)}%`] as const] : []),
+        ...(asset.tem !== undefined ? [['Tasa efectiva mensual', `${fixed(asset.tem, 2)}%`] as const] : []),
+        ...(asset.maturityDate ? [['Vencimiento', asset.maturityDate] as const] : []),
+      ]
+    : [];
 
   return (
-    <div className="fixed inset-0 !mt-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-navy/60 animate-fade-in">
-      <div className="bg-card border border-line rounded-2xl shadow-pop max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-scale-up">
-        {/* Modal Header */}
-        <div className="p-4 sm:p-6 border-b border-line flex items-start justify-between gap-4 bg-sunken">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="num text-lg sm:text-xl font-semibold text-ink">
-                {ticker}
-              </span>
-              {data?.sector && (
-                <Badge variant="neutral">
-                  {data.sector}
-                </Badge>
-              )}
-              {data?.trend === 'bullish' && (
-                <Badge variant="up">
-                  Tendencia alcista
-                </Badge>
-              )}
-              {data?.trend === 'bearish' && (
-                <Badge variant="down">
-                  Tendencia bajista
-                </Badge>
-              )}
-            </div>
-            <h3 className="font-semibold text-sm sm:text-base text-ink">
-              {data?.name || 'Cargando activo...'}
-            </h3>
+    <Modal isOpen={ticker !== null} onClose={onClose} title={ticker ?? ''} subtitle={asset?.name} maxWidth="2xl">
+      {state.kind === 'loading' && <p className="py-10 text-center text-sm text-muted">Buscando precio e historial</p>}
+      {state.kind === 'error' && (
+        <p role="alert" className="py-10 text-center text-sm text-muted">
+          No pudimos traer los datos de este activo. Cerrá la ficha y volvé a abrirla en un minuto.
+        </p>
+      )}
+      {asset && (
+        <div className="space-y-6">
+          <div>
+            <p className="num text-3xl font-semibold">{formatValue(asset, asset.price)}</p>
+            <p className="num mt-1 text-[13px] text-muted">{formatSource(asset)}</p>
           </div>
 
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-full text-muted hover:text-ink hover:bg-sunken transition-colors"
-            aria-label="Cerrar análisis"
-          >
-            <X size={20} />
-          </button>
-        </div>
-
-        {/* Modal Body */}
-        <div className="p-4 sm:p-6 overflow-y-auto space-y-6">
-          {loading ? (
-            <div className="flex flex-col items-center justify-center py-12 gap-3">
-              <div className="w-8 h-8 border-2 border-ink border-t-transparent rounded-full animate-spin" />
-              <span className="label text-xs">Calculando indicadores técnicos y fundamentales...</span>
-            </div>
-          ) : !data ? (
-            <div className="text-center py-8 text-muted">
-              No se pudo cargar el análisis para este activo.
-            </div>
-          ) : (
-            <>
-              {/* Price y Primary Stats Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="bg-sunken p-3 rounded-xl min-w-0 overflow-hidden">
-                  <span className="label text-[11px] block truncate">Precio spot</span>
-                  <span className="num text-sm sm:text-base lg:text-lg font-semibold text-ink block truncate">
-                    {data.currency === 'USD' ? 'US$ ' : '$ '}
-                    {data.price?.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
-                  </span>
-                </div>
-
-                <div className="bg-sunken p-3 rounded-xl min-w-0 overflow-hidden">
-                  <span className="label text-[11px] block truncate">Variación 24h</span>
-                  <span
-                    className={`num text-sm sm:text-base lg:text-lg font-semibold flex items-center gap-1 truncate ${
-                      data.variation24h >= 0 ? 'text-up' : 'text-down'
-                    }`}
-                  >
-                    {data.variation24h >= 0 ? <TrendingUp size={16} className="shrink-0" /> : <TrendingDown size={16} className="shrink-0" />}
-                    <span className="truncate">{data.variation24h > 0 ? `+${decimal(data.variation24h)}%` : `${decimal(data.variation24h)}%`}</span>
-                  </span>
-                </div>
-
-                <div className="bg-sunken p-3 rounded-xl min-w-0 overflow-hidden">
-                  <span className="label text-[11px] block truncate">RSI (14 ruedas)</span>
-                  <span
-                    className={`num text-sm sm:text-base lg:text-lg font-semibold truncate block ${
-                      data.rsi14 >= 70
-                        ? 'text-down'
-                        : data.rsi14 <= 30
-                        ? 'text-up'
-                        : 'text-ink'
-                    }`}
-                  >
-                    {data.rsi14}
-                    <span className="text-[11px] font-normal ml-1 text-muted truncate">
-                      {data.rsi14 >= 70 ? 'Sobrecompra' : data.rsi14 <= 30 ? 'Sobrevendido' : 'Neutro'}
-                    </span>
-                  </span>
-                </div>
-
-                <div className="bg-sunken p-3 rounded-xl min-w-0 overflow-hidden">
-                  <span className="label text-[11px] block truncate">Beta / volatilidad</span>
-                  <span className="num text-sm sm:text-base lg:text-lg font-semibold text-ink truncate block">
-                    {data.beta || 1.15}
-                    <span className="text-[11px] font-normal ml-1 text-muted truncate">vs Merval</span>
-                  </span>
-                </div>
+          <dl className="grid grid-cols-2 sm:grid-cols-3 gap-px bg-line border border-line rounded-xl overflow-hidden">
+            {facts.map(([label, value]) => (
+              <div key={label} className="bg-card p-3">
+                <dt className="label">{label}</dt>
+                <dd className="num mt-0.5 text-base font-semibold">{value}</dd>
               </div>
+            ))}
+          </dl>
 
-              {/* 52-Week Range Bar (si aplica) */}
-              {data.fiftyTwoWeekHigh && data.fiftyTwoWeekLow && (
-                <div className="bg-sunken p-4 rounded-xl space-y-2">
-                  <div className="flex justify-between items-center text-xs">
-                    <span className="label text-xs flex items-center gap-1.5">
-                      <Activity size={13} className="text-brand" />
-                      Rango de 52 semanas (mínimo / máximo anual)
-                    </span>
-                    {data.distanceTo52wHighPercent !== undefined && (
-                      <span className="num text-xs text-muted">
-                        {data.distanceTo52wHighPercent >= 0
-                          ? `En Máximos`
-                          : `${decimal(data.distanceTo52wHighPercent)}% del Máximo`}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-3">
-                    <span className="num text-xs text-muted shrink-0">
-                      ${data.fiftyTwoWeekLow?.toLocaleString('es-AR')}
-                    </span>
-                    <div className="w-full bg-line h-2 rounded-full relative overflow-hidden">
-                      <div
-                        className="bg-brand h-full rounded-full"
-                        style={{
-                          width: `${Math.min(
-                            100,
-                            Math.max(
-                              10,
-                              ((data.price - data.fiftyTwoWeekLow) /
-                                (data.fiftyTwoWeekHigh - data.fiftyTwoWeekLow)) *
-                                100
-                            )
-                          )}%`,
-                        }}
-                      />
-                    </div>
-                    <span className="num text-xs text-muted shrink-0">
-                      ${data.fiftyTwoWeekHigh?.toLocaleString('es-AR')}
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              {/* Fundamental Multipliers y Valuation */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {data.peRatio && (
-                  <div className="p-3 bg-card border border-line rounded-xl">
-                    <span className="label text-[11px] block">Ratio precio / ganancias (P/E)</span>
-                    <span className="num font-semibold text-sm text-ink">
-                      {data.peRatio}x
-                    </span>
-                  </div>
-                )}
-                {data.dividendYieldPercent && (
-                  <div className="p-3 bg-card border border-line rounded-xl">
-                    <span className="label text-[11px] block">Rendimiento por dividendo</span>
-                    <span className="num font-semibold text-sm text-up">
-                      {decimal(data.dividendYieldPercent)}% anual
-                    </span>
-                  </div>
-                )}
-                {data.potentialUpsidePercent && (
-                  <div className="p-3 bg-card border border-line rounded-xl">
-                    <span className="label text-[11px] block">Potencial objetivo consenso</span>
-                    <span className="num font-semibold text-sm text-brand">
-                      +{decimal(data.potentialUpsidePercent)}%
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              {/* Investment Thesis */}
-              {data.investmentThesis && (
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
-                    <Compass size={14} className="text-brand" />
-                    Tesis fundamental de inversión
-                  </div>
-                  <p className="text-xs sm:text-sm text-muted leading-relaxed bg-sunken p-3.5 rounded-xl">
-                    {data.investmentThesis}
-                  </p>
-                </div>
-              )}
-
-              {/* Catalysts */}
-              {data.catalysts && data.catalysts.length > 0 && (
-                <div className="space-y-2">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
-                    <Award size={14} className="text-up" />
-                    Catalizadores clave de valor
-                  </div>
-                  <ul className="space-y-1.5">
-                    {data.catalysts.map((cat: string, idx: number) => (
-                      <li
-                        key={idx}
-                        className="text-xs text-ink flex items-start gap-2 bg-sunken p-2 rounded-lg"
-                      >
-                        <span className="text-brand font-semibold">•</span>
-                        <span>{cat}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {/* Risk Factors */}
-              {data.riskFactors && data.riskFactors.length > 0 && (
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-down">
-                    <ShieldAlert size={14} />
-                    Factores de riesgo monitoreados
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {data.riskFactors.map((risk: string, idx: number) => (
-                      <span
-                        key={idx}
-                        className="text-xs px-2.5 py-1 bg-down/10 text-down border border-down/30 rounded-lg"
-                      >
-                        {risk}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </>
+          {asset.context && (
+            <section className="rounded-xl bg-sunken p-4 text-sm">
+              <h4 className="font-semibold">Contexto del sector: {asset.context.sector.toLowerCase()}</h4>
+              <p className="mt-0.5 text-xs text-faint">Texto orientativo. No se actualiza con el mercado.</p>
+              <p className="mt-3 leading-relaxed text-muted">{asset.context.summary}</p>
+              <h5 className="mt-4 font-medium">Qué lo mueve</h5>
+              <ul className="mt-1 list-disc space-y-1 pl-5 text-muted">
+                {asset.context.drivers.map((d) => (
+                  <li key={d}>{d}</li>
+                ))}
+              </ul>
+              <h5 className="mt-4 font-medium">Riesgos</h5>
+              <ul className="mt-1 list-disc space-y-1 pl-5 text-muted">
+                {asset.context.risks.map((r) => (
+                  <li key={r}>{r}</li>
+                ))}
+              </ul>
+            </section>
           )}
-        </div>
-
-        {/* Modal Footer with Copilot IA Trigger */}
-        <div className="p-4 border-t border-line bg-sunken flex items-center justify-between gap-3">
-          <Button variant="ghost" size="sm" onClick={onClose}>
-            Cerrar
-          </Button>
 
           <Button
-            variant="primary"
+            variant="outline"
             size="sm"
-            onClick={handleAskAi}
-            icon={<Sparkles size={14} className="text-brand" />}
-            className="border border-brand/30"
+            icon={<Sparkles size={15} />}
+            onClick={() => {
+              onClose();
+              setIsAiModalOpen(true);
+            }}
           >
-            Preguntar al Copiloto IA sobre {ticker}
+            Preguntar al copiloto
           </Button>
         </div>
-      </div>
-    </div>
+      )}
+    </Modal>
   );
 };

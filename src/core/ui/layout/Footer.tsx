@@ -9,8 +9,8 @@ export const Footer: React.FC = () => (
       </div>
       <div className="py-6 border-t border-line grid gap-4 md:grid-cols-2 text-[13px] leading-relaxed text-muted">
         <p className="max-w-[60ch]">
-          Fuentes: DolarApi (dólar), ArgentinaDatos (riesgo país y tasas bancarias), Argly (IPC, UVA, ICL y CER), BCRA e
-          INDEC (estadísticas oficiales), BYMA y NYSE (mercados).
+          Fuentes: DolarApi (dólar), ArgentinaDatos (riesgo país, tasas bancarias y Lecaps), Argly (IPC, UVA, ICL y CER), BCRA e
+          INDEC (estadísticas oficiales), data912 y Yahoo Finance (mercados, con demora).
         </p>
         <p className="max-w-[60ch] md:text-right md:ml-auto">
           Información con fines analíticos. No constituye asesoramiento de inversión.

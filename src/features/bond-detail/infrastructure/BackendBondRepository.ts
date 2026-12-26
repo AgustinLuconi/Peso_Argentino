@@ -1,67 +1,90 @@
-import { BondRepositoryPort } from '../application/BondRepositoryPort';
-import { BondDetail } from '../domain/BondDetail';
-import { smartCache, CACHE_TTL } from '@core/infrastructure/SmartCacheAdapter';
-import { MockBondRepository } from './MockBondRepository';
 import { API_CONFIG } from '@core/config/api.config';
+import { smartCache } from '@core/infrastructure/SmartCacheAdapter';
+import { BondRepositoryPort } from '../application/BondRepositoryPort';
+import { BondDetail, CashFlowItem } from '../domain/BondDetail';
 
+interface BondResponse {
+  readonly version?: number;
+  readonly ticker: string;
+  readonly name: string;
+  readonly isin: string | null;
+  readonly law: string;
+  readonly issuer: string;
+  readonly emissionDate: string;
+  readonly maturityDate: string;
+  readonly currentPriceUsd: number;
+  readonly currentPriceArs: number | null;
+  readonly currentPriceCable: number | null;
+  readonly tirPercent: number;
+  readonly parityPercent: number;
+  readonly modifiedDurationYears: number;
+  readonly couponPercent: number;
+  readonly technicalValueUsd: number;
+  readonly accruedInterestUsd: number;
+  readonly counterpart: { readonly ticker: string; readonly parityPercent: number } | null;
+  readonly source: string;
+  readonly asOf: string;
+  readonly cashFlows: readonly {
+    readonly paymentDate: string;
+    readonly amortizationPercent: number;
+    readonly interestRateAnnualPercent: number;
+    readonly amortizationAmountUsd: number;
+    readonly interestAmountUsd: number;
+    readonly totalCashFlowUsd: number;
+    readonly residualPrincipalUsd: number;
+    readonly status: CashFlowItem['status'];
+  }[];
+}
+
+const CACHE_MS = 45_000;
+const TIMEOUT_MS = 90_000;
+
+/** Falla con un error si no hay un precio real. No hay valores de respaldo. */
 export class BackendBondRepository implements BondRepositoryPort {
-  private fallbackRepo = new MockBondRepository();
-  private backendBaseUrl = API_CONFIG.getEndpoint('/api/v1/bonds');
-
-  async getAllAvailableBonds(): Promise<Array<{ ticker: string; name: string }>> {
-    return this.fallbackRepo.getAllAvailableBonds();
-  }
-
-  async getBondByTicker(ticker: string): Promise<BondDetail | null> {
-    const cacheKey = `bond_detail_backend_${ticker.toUpperCase()}`;
-
-    return await smartCache.getOrFetch<BondDetail | null>(
-      cacheKey,
+  getBondByTicker(ticker: string): Promise<BondDetail> {
+    return smartCache.getOrFetch<BondDetail>(
+      `bond_v2_${ticker}`,
       async () => {
-        try {
-          const res = await fetch(`${this.backendBaseUrl}/${ticker.toUpperCase()}`);
-          if (res.ok) {
-            const json = await res.json();
-            if (json.success && json.data) {
-              const d = json.data;
+        const res = await fetch(API_CONFIG.getEndpoint(`/api/v1/bonds/${ticker}`), {
+          signal: AbortSignal.timeout(TIMEOUT_MS),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const { data: d }: { data?: BondResponse } = await res.json();
+        if (d?.version !== 2) throw new Error('El servidor todavía no tiene los datos nuevos');
 
-              return new BondDetail({
-                ticker: d.ticker,
-                isin: d.isin,
-                name: d.name,
-                issuer: d.issuer,
-                law: d.law,
-                issueDate: d.emissionDate,
-                maturityDate: d.maturityDate,
-                priceArs: d.currentPriceArs,
-                priceMep: d.currentPriceUsd,
-                priceCable: d.currentPriceUsd + 0.5,
-                parity: d.parityPercent,
-                tir: d.tirPercent,
-                modifiedDuration: d.modifiedDurationYears,
-                couponRate: 0.75,
-                technicalValue: 100.0,
-                accruedInterest: 0.12,
-                cashFlows: (d.cashFlows || []).map((cf: any) => ({
-                  paymentDate: cf.paymentDate,
-                  interestRate: cf.interestRateAnnualPercent,
-                  interestAmountUsd: cf.interestAmountUsd,
-                  amortizationPercent: cf.amortizationPercent,
-                  amortizationAmountUsd: cf.amortizationAmountUsd,
-                  totalCashFlowUsd: cf.totalCashFlowUsd,
-                  remainingCapitalPercent: cf.residualPrincipalUsd,
-                  status: cf.status === 'paid' ? 'paid' : cf.paymentDate.includes('2025') ? 'upcoming' : 'future',
-                })),
-              });
-            }
-          }
-        } catch (e) {
-          console.warn('[BackendBondRepository] Error contacting backend:', e);
-        }
-
-        return await this.fallbackRepo.getBondByTicker(ticker);
+        return new BondDetail({
+          ticker: d.ticker,
+          isin: d.isin,
+          name: d.name,
+          issuer: d.issuer,
+          law: d.law,
+          issueDate: d.emissionDate,
+          maturityDate: d.maturityDate,
+          priceArs: d.currentPriceArs,
+          priceMep: d.currentPriceUsd,
+          priceCable: d.currentPriceCable,
+          parity: d.parityPercent,
+          tir: d.tirPercent,
+          modifiedDuration: d.modifiedDurationYears,
+          couponRate: d.couponPercent,
+          technicalValue: d.technicalValueUsd,
+          accruedInterest: d.accruedInterestUsd,
+          counterpart: d.counterpart && { ticker: d.counterpart.ticker, parity: d.counterpart.parityPercent },
+          source: d.source,
+          asOf: d.asOf,
+          cashFlows: d.cashFlows.map((cf) => ({
+            paymentDate: cf.paymentDate,
+            interestRate: cf.interestRateAnnualPercent,
+            interestAmountUsd: cf.interestAmountUsd,
+            amortizationPercent: cf.amortizationPercent,
+            amortizationAmountUsd: cf.amortizationAmountUsd,
+            totalCashFlowUsd: cf.totalCashFlowUsd,
+            remainingCapitalPercent: cf.residualPrincipalUsd,
+            status: cf.status,
+          })),
+        });
       },
-      CACHE_TTL.MARKET_ASSETS
+      CACHE_MS
     );
   }
 }

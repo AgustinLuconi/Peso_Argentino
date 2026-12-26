@@ -28,64 +28,11 @@ export interface SubscribeResponse {
   };
 }
 
-export interface EmailMetadata {
-  readonly from: string;
-  readonly to: string;
+/** El correo de cierre de hoy, tal como lo reciben los suscriptores. */
+export interface NewsletterPreview {
+  readonly version: 2;
   readonly subject: string;
-  readonly date: string;
-  readonly preheader: string;
-  readonly editionNumber: string;
-}
-
-export interface NewsletterCurrencyQuote {
-  readonly code: string;
-  readonly name: string;
-  readonly buy: string;
-  readonly sell: string;
-  readonly spread: string;
-  readonly breach: string;
-  readonly variation: string;
-  readonly isPositive: boolean;
-}
-
-export interface NewsletterMacroIndicator {
-  readonly label: string;
-  readonly value: string;
-  readonly trend: string;
-  readonly period: string;
-  readonly source: string;
-  readonly status: 'positive' | 'neutral' | 'negative';
-}
-
-export interface NewsletterBondQuote {
-  readonly ticker: string;
-  readonly name: string;
-  readonly priceUsd: string;
-  readonly tirPercent: string;
-  readonly parityPercent: string;
-  readonly variation24h: string;
-}
-
-export interface NewsletterGlobalItem {
-  readonly asset: string;
-  readonly value: string;
-  readonly variation: string;
-  readonly takeaway: string;
-}
-
-export interface NewsletterPreviewData {
-  readonly metadata: EmailMetadata;
-  readonly executiveSummary: string;
-  readonly keyHighlights: readonly string[];
-  readonly quotes: readonly NewsletterCurrencyQuote[];
-  readonly macroIndicators: readonly NewsletterMacroIndicator[];
-  readonly sovereignBonds: readonly NewsletterBondQuote[];
-  readonly globalMarkets: readonly NewsletterGlobalItem[];
-  readonly upcomingAgenda: readonly {
-    readonly dateOrTime: string;
-    readonly event: string;
-    readonly impactLevel: 'high' | 'medium' | 'low';
-  }[];
+  readonly html: string;
 }
 
 export const LOCAL_TOPICS: readonly NewsletterTopic[] = [

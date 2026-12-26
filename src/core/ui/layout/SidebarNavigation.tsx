@@ -75,7 +75,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
       { id: 'lecaps-curve', label: 'Lecaps y Boncaps', icon: <TrendingUp size={18} />, sections: [] },
       {
         id: 'bond-detail',
-        label: 'Bonos AL30 y GD30',
+        label: 'Calculadora de bonos',
         icon: <Receipt size={18} />,
         sections: [
           { id: 'calc', label: 'Calculadora de TIR' },

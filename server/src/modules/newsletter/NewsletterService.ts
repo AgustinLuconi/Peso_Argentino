@@ -4,6 +4,14 @@ import {
   SubscriberRecord,
   NewsletterFrequency,
 } from '../../core/database/repositories/NewsletterRepository';
+import { loadClosingReport } from './closingReport';
+import { renderEmail } from './emailTemplate';
+
+export interface NewsletterPreview {
+  readonly version: 2;
+  readonly subject: string;
+  readonly html: string;
+}
 
 export interface NewsletterTopic {
   readonly id: string;
@@ -180,7 +188,7 @@ export class NewsletterService {
     const activeSubscribers = await NewsletterRepository.getActiveSubscribersCount();
 
     return {
-      activeSubscribers: Math.max(activeSubscribers, 1420),
+      activeSubscribers,
       availableFrequencies: [
         { id: 'daily', name: 'Diario al Cierre', schedule: 'Lunes a Viernes 17:30 hs' },
         { id: 'weekly', name: 'Semanal', schedule: 'Fines de semana' },
@@ -190,216 +198,9 @@ export class NewsletterService {
     };
   }
 
-  /**
-   * Retorna una edición de muestra interactiva con formato estructurado de email financiero profesional
-   */
-  static getSamplePreview() {
-    const now = new Date();
-    const dateFormatted = now.toLocaleDateString('es-AR', {
-      weekday: 'long',
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-    });
-
-    return {
-      metadata: {
-        from: 'Peso Argentino Intelligence <newsletter@pesoargentino.com.ar>',
-        to: 'analista@institucional.com.ar',
-        subject: 'Briefing Financiero #148 | Cierre de Mercados: Compresión de brecha al 14.08%, compras netas del BCRA y curva de bonos firme',
-        date: `${dateFormatted}, 17:45 hs (Hora Argentina)`,
-        preheader: 'Resumen ejecutivo diario de variables cambiarias, monetarias y mercados globales para operadores y analistas.',
-        editionNumber: '#148',
-      },
-      executiveSummary:
-        'Jornada con marcada estabilidad en el frente cambiario. La brecha entre el dólar CCL y el Oficial Mayorista se comprimió hasta 14.08%. El Banco Central finalizó la rueda con saldo comprador de USD 45 millones en el MULC, llevando las Reservas Brutas a USD 30.412 millones. En renta fija, los bonos soberanos AL30 y GD30 mantuvieron paridades récord sobre 58% con el Riesgo País consolidado en 505 bps.',
-      keyHighlights: [
-        'Dólar CCL cerró en $1.215,00 con una brecha cambiaria en mínimos del 14.08%.',
-        'El BCRA extendió su racha compradora sumando USD 45M en la jornada.',
-        'La curva de Lecaps opera con tasas mensuales promedio de 3.20% TEM con alta demanda.',
-        'En EE.UU., el S&P 500 y Nasdaq cerraron al alza tras las declaraciones moderadas de la Fed.',
-      ],
-      quotes: [
-        {
-          code: 'OFICIAL',
-          name: 'Dólar Oficial (BNA)',
-          buy: '$1.150,00',
-          sell: '$1.210,00',
-          spread: '$60,00',
-          breach: '0.00%',
-          variation: '+0.15%',
-          isPositive: true,
-        },
-        {
-          code: 'BLUE',
-          name: 'Dólar Libre (Blue)',
-          buy: '$1.195,00',
-          sell: '$1.220,00',
-          spread: '$25,00',
-          breach: '+0.83%',
-          variation: '-0.45%',
-          isPositive: false,
-        },
-        {
-          code: 'MEP',
-          name: 'Dólar MEP (Bolsa AL30)',
-          buy: '$1.199,00',
-          sell: '$1.205,00',
-          spread: '$6,00',
-          breach: '-0.41%',
-          variation: '+0.10%',
-          isPositive: true,
-        },
-        {
-          code: 'CCL',
-          name: 'Contado con Liquidación',
-          buy: '$1.209,00',
-          sell: '$1.215,00',
-          spread: '$6,00',
-          breach: '+14.08%',
-          variation: '+0.25%',
-          isPositive: true,
-        },
-        {
-          code: 'MAYORISTA',
-          name: 'Dólar Mayorista (A3500)',
-          buy: '$1.063,50',
-          sell: '$1.065,00',
-          spread: '$1,50',
-          breach: 'Ref. BCRA',
-          variation: '+0.05%',
-          isPositive: true,
-        },
-        {
-          code: 'CRIPTO',
-          name: 'Dólar Cripto (USDT)',
-          buy: '$1.203,00',
-          sell: '$1.212,00',
-          spread: '$9,00',
-          breach: '+13.80%',
-          variation: '-0.10%',
-          isPositive: false,
-        },
-      ],
-      macroIndicators: [
-        {
-          label: 'Inflación Mensual IPC',
-          value: '2.1% m/m',
-          trend: 'Proyección a la baja',
-          period: 'Julio 2026',
-          source: 'INDEC',
-          status: 'positive',
-        },
-        {
-          label: 'Reservas Internacionales',
-          value: 'USD 30.412 M',
-          trend: '+USD 45M en el día',
-          period: 'En vivo',
-          source: 'BCRA',
-          status: 'positive',
-        },
-        {
-          label: 'Riesgo País EMBI+',
-          value: '505 bps',
-          trend: '-12 bps vs ayer',
-          period: 'Jornada',
-          source: 'J.P. Morgan',
-          status: 'positive',
-        },
-        {
-          label: 'Tasa LEFI Política Monetaria',
-          value: '30.0% TNA',
-          trend: '2.47% TEM Efectiva',
-          period: 'Vigente',
-          source: 'BCRA',
-          status: 'neutral',
-        },
-        {
-          label: 'Plazo Fijo Tradicional',
-          value: '37.0% TNA',
-          trend: '3.04% TEM BNA',
-          period: 'Promedio 32 Bancos',
-          source: 'ArgentinaDatos',
-          status: 'neutral',
-        },
-        {
-          label: 'Superávit Financiero SPN',
-          value: '+$518.000 M',
-          trend: 'Consolidado positivo',
-          period: 'Acumulado',
-          source: 'MECON',
-          status: 'positive',
-        },
-      ],
-      sovereignBonds: [
-        {
-          ticker: 'AL30D',
-          name: 'Bono Bonar 2030 (Ley Arg)',
-          priceUsd: '$58,40',
-          tirPercent: '16.20%',
-          parityPercent: '58.4%',
-          variation24h: '+1.45%',
-        },
-        {
-          ticker: 'GD30D',
-          name: 'Bono Global 2030 (Ley NY)',
-          priceUsd: '$61,20',
-          tirPercent: '15.80%',
-          parityPercent: '61.2%',
-          variation24h: '+1.10%',
-        },
-        {
-          ticker: 'S15O4',
-          name: 'Lecap Tesoro Octubre 2026',
-          priceUsd: '$124,50',
-          tirPercent: '3.25% TEM',
-          parityPercent: '100.2%',
-          variation24h: '+0.15%',
-        },
-      ],
-      globalMarkets: [
-        {
-          asset: 'S&P 500 (Wall Street)',
-          value: '5.620,50 pts',
-          variation: '+0.65%',
-          takeaway: 'Impulsado por balances tecnológicos y expectativas de recorte de tasas.',
-        },
-        {
-          asset: 'Treasury EE.UU. 10Y',
-          value: '3.88% Yield',
-          variation: '-4 bps',
-          takeaway: 'Mayor apetito por riesgo y compresión de rendimientos soberanos.',
-        },
-        {
-          asset: 'Soja Chicago (CBOT)',
-          value: 'USD 385,20 / Tn',
-          variation: '+0.80%',
-          takeaway: 'Favorable para el ingreso de divisas de la cosecha argentina.',
-        },
-        {
-          asset: 'Petróleo Brent',
-          value: 'USD 78,40 / barril',
-          variation: '+1.20%',
-          takeaway: 'Impulso a los ingresos exportadores de Vaca Muerta.',
-        },
-      ],
-      upcomingAgenda: [
-        {
-          dateOrTime: 'Mañana 11:00 hs',
-          event: 'Licitación de Letras del Tesoro (Lecaps & Boncaps) - Secretaría de Finanzas',
-          impactLevel: 'high',
-        },
-        {
-          dateOrTime: 'Jueves 16:00 hs',
-          event: 'Publicación de Informe Monetario Mensual del Banco Central (BCRA)',
-          impactLevel: 'medium',
-        },
-        {
-          dateOrTime: 'Próx. 10 de Septiembre',
-          event: 'Publicación oficial del Índice de Precios al Consumidor (IPC INDEC)',
-          impactLevel: 'high',
-        },
-      ],
-    };
+  /** El informe de hoy, igual al que reciben los suscriptores pero sin enlace de baja. */
+  static async getPreview(): Promise<NewsletterPreview | null> {
+    const report = await loadClosingReport();
+    return report && { version: 2, subject: report.subject, html: renderEmail(report, null) };
   }
 }

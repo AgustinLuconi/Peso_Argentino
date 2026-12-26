@@ -1,316 +1,178 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
+import { ArrowDown, ArrowUp, Search } from 'lucide-react';
+import { clsx } from 'clsx';
+import { Column, Table } from '@core/ui/components/Table';
+import { TrendIndicator } from '@core/ui/components/TrendIndicator';
 import { decimal, fixed } from '@core/utils/format';
 import { MarketAsset } from '../domain/MarketAsset';
-import { Table, Column } from '@core/ui/components/Table';
-import { TrendIndicator } from '@core/ui/components/TrendIndicator';
-import { Badge } from '@core/ui/components/Badge';
-import { Button } from '@core/ui/components/Button';
-import { BarChart2, Search } from 'lucide-react';
+import { formatSource, formatValue, NO_DATA } from './marketFormat';
 
 export interface MarketAssetTableProps {
-  assets: MarketAsset[];
-  onSelectAsset?: (asset: MarketAsset) => void;
-  onOpenAnalysis?: (ticker: string) => void;
-  showBondMetrics?: boolean;
+  readonly assets: readonly MarketAsset[];
+  readonly onSelect: (ticker: string) => void;
+  /** `bonds`: muestra TIR, paridad y duración en lugar de las variaciones largas. */
+  readonly kind?: 'default' | 'bonds';
+  readonly exportName: string;
 }
 
-type SortField = 'ticker' | 'lastPrice' | 'variation24h' | 'tir' | 'paridad' | 'rsi14';
-type SortOrder = 'asc' | 'desc';
+type SortKey = 'variation24h' | 'variationMonth' | 'variationYear' | 'tirPercent' | 'ticker';
 
-export const MarketAssetTable: React.FC<MarketAssetTableProps> = ({
-  assets,
-  onSelectAsset,
-  onOpenAnalysis,
-  showBondMetrics = false,
-}) => {
-  const [sortField, setSortField] = useState<SortField>('variation24h');
-  const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
-  const [searchQuery, setSearchQuery] = useState('');
+const SORT_LABELS: Readonly<Record<SortKey, string>> = {
+  variation24h: 'Variación del día',
+  variationMonth: 'Variación de 30 días',
+  variationYear: 'Variación de 1 año',
+  tirPercent: 'TIR',
+  ticker: 'Nombre',
+};
 
-  const handleSort = (field: SortField) => {
-    if (sortField === field) {
-      setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
-    } else {
-      setSortField(field);
-      setSortOrder('desc');
-    }
-  };
+const Missing: React.FC = () => <span className="text-xs text-faint">{NO_DATA}</span>;
+const Change: React.FC<{ value: number | null }> = ({ value }) =>
+  value === null ? <Missing /> : <TrendIndicator value={value} />;
 
-  const filteredAssets = useMemo(() => {
-    if (!searchQuery.trim()) return assets;
-    const q = searchQuery.toLowerCase().trim();
-    return assets.filter(
-      (a) => a.ticker.toLowerCase().includes(q) || a.name.toLowerCase().includes(q)
-    );
-  }, [assets, searchQuery]);
+const YearRange: React.FC<{ asset: MarketAsset }> = ({ asset }) => {
+  const { price, high52w, low52w } = asset;
+  if (price === null || high52w === null || low52w === null || high52w <= low52w) return <Missing />;
+  const position = Math.min(100, Math.max(0, ((price - low52w) / (high52w - low52w)) * 100));
+  return (
+    <div className="ml-auto w-32">
+      <div className="relative h-1.5 rounded-full bg-line">
+        <span className="absolute top-1/2 h-3 w-3 -mt-1.5 -ml-1.5 rounded-full border-2 border-card bg-brand" style={{ left: `${position}%` }} />
+      </div>
+      <div className="mt-1.5 flex justify-between text-[11px] text-muted">
+        <span>{decimal(low52w)}</span>
+        <span>{decimal(high52w)}</span>
+      </div>
+    </div>
+  );
+};
 
-  const sortedAssets = useMemo(() => {
-    return [...filteredAssets].sort((a, b) => {
-      let valA: number | string = 0;
-      let valB: number | string = 0;
+export const MarketAssetTable: React.FC<MarketAssetTableProps> = ({ assets, onSelect, kind = 'default', exportName }) => {
+  const [sort, setSort] = useState<{ readonly key: SortKey; readonly descending: boolean }>({
+    key: kind === 'bonds' ? 'ticker' : 'variation24h',
+    descending: kind !== 'bonds',
+  });
+  const [query, setQuery] = useState('');
 
-      switch (sortField) {
-        case 'ticker':
-          valA = a.ticker;
-          valB = b.ticker;
-          break;
-        case 'lastPrice':
-          valA = a.lastPrice.amount;
-          valB = b.lastPrice.amount;
-          break;
-        case 'variation24h':
-          valA = a.variation24h.value;
-          valB = b.variation24h.value;
-          break;
-        case 'tir':
-          valA = a.tir?.value ?? 0;
-          valB = b.tir?.value ?? 0;
-          break;
-        case 'paridad':
-          valA = a.paridad?.value ?? 0;
-          valB = b.paridad?.value ?? 0;
-          break;
-        case 'rsi14':
-          valA = a.rsi14 ?? 50;
-          valB = b.rsi14 ?? 50;
-          break;
-      }
-
-      if (typeof valA === 'string' && typeof valB === 'string') {
-        return sortOrder === 'asc' ? valA.localeCompare(valB) : valB.localeCompare(valA);
-      }
-      return sortOrder === 'asc' ? (valA as number) - (valB as number) : (valB as number) - (valA as number);
-    });
-  }, [filteredAssets, sortField, sortOrder]);
+  const rows = useMemo(() => {
+    const q = query.toLowerCase().trim();
+    const direction = sort.descending ? -1 : 1;
+    return assets
+      .filter((a) => a.ticker.toLowerCase().includes(q) || a.name.toLowerCase().includes(q))
+      .sort((a, b) => {
+        if (sort.key === 'ticker') return a.ticker.localeCompare(b.ticker) * direction;
+        const [x, y] = [a[sort.key] ?? null, b[sort.key] ?? null];
+        // Lo que no tiene dato va siempre al final
+        if (x === null || y === null) return Number(x === null) - Number(y === null);
+        return (x - y) * direction;
+      });
+  }, [assets, query, sort]);
 
   const columns: Column<MarketAsset>[] = [
     {
-      header: 'Especie / ticker',
-      accessor: (asset) => (
-        <div className="flex flex-col">
-          <div className="flex items-center gap-1.5">
-            <span className="font-semibold text-xs sm:text-sm text-ink">
-              {asset.ticker}
-            </span>
-            {asset.legislation && (
-              <Badge variant={asset.legislation === 'NEW_YORK' ? 'neutral' : 'neutral'} className="text-[11px]">
-                {asset.legislation === 'NEW_YORK' ? 'Ley NY' : asset.legislation === 'ARGENTINA' ? 'Ley Arg' : 'Global'}
-              </Badge>
-            )}
-          </div>
-          <span className="text-xs text-muted truncate max-w-[220px]">
-            {asset.name}
-          </span>
+      header: 'Activo',
+      accessor: (a) => (
+        <div className="min-w-[7rem] max-w-[15rem]">
+          <span className="block text-sm font-semibold">{a.ticker}</span>
+          <span className="block text-xs text-muted">{a.name}</span>
         </div>
       ),
-      width: '24%',
+      rawAccessor: (a) => a.ticker,
     },
     {
       header: 'Último precio',
-      accessor: (asset) => (
-        <span className="num font-semibold text-xs sm:text-sm text-ink">
-          {asset.lastPrice.format()}
-        </span>
-      ),
+      accessor: (a) =>
+        a.price === null ? (
+          <Missing />
+        ) : (
+          <>
+            <span className="block text-sm font-semibold">{formatValue(a, a.price)}</span>
+            <span className="block text-[11px] text-faint">{formatSource(a)}</span>
+          </>
+        ),
+      rawAccessor: (a) => a.price,
       align: 'right',
-      width: '14%',
     },
-    {
-      header: 'Var. 24h',
-      accessor: (asset) => (
-        <TrendIndicator value={asset.variation24h.value} size="sm" />
-      ),
-      align: 'right',
-      width: '12%',
-    },
-    ...(showBondMetrics
-      ? [
+    { header: 'Día', accessor: (a) => <Change value={a.variation24h} />, rawAccessor: (a) => a.variation24h, align: 'right' },
+    ...(kind === 'bonds'
+      ? ([
           {
-            header: 'TIR / rendimiento',
-            accessor: (asset: MarketAsset) => (
-              <span className="num font-semibold text-xs sm:text-sm text-brand">
-                {asset.tir ? `${decimal(asset.tir.value)}%` : asset.tna ? `${decimal(asset.tna)}% TNA` : '-'}
-              </span>
-            ),
-            align: 'right' as const,
-            width: '14%',
+            header: 'TIR anual',
+            accessor: (a) => (a.tirPercent === undefined ? <Missing /> : `${fixed(a.tirPercent, 2)}%`),
+            rawAccessor: (a) => a.tirPercent,
+            align: 'right',
           },
           {
-            header: 'Paridad / duration',
-            accessor: (asset: MarketAsset) => (
-              <div className="flex flex-col items-end">
-                {asset.paridad ? (
-                  <Badge variant="brand">
-                    {decimal(asset.paridad.value)}% Paridad
-                  </Badge>
-                ) : asset.tem ? (
-                  <span className="text-xs num font-semibold text-brand">
-                    {decimal(asset.tem)}% TEM
-                  </span>
-                ) : (
-                  <span className="text-xs text-muted">-</span>
-                )}
-                {asset.modifiedDurationYears && (
-                  <span className="text-[11px] text-muted">
-                    Dur: {asset.modifiedDurationYears}a
-                  </span>
-                )}
-              </div>
-            ),
-            align: 'right' as const,
-            width: '14%',
-          },
-        ]
-      : [
-          {
-            header: 'RSI (14 ruedas)',
-            accessor: (asset: MarketAsset) => {
-              const rsi = asset.rsi14 ?? 50;
-              return (
-                <div className="flex flex-col items-end">
-                  <span
-                    className={`num text-xs font-semibold ${
-                      rsi >= 70
-                        ? 'text-down'
-                        : rsi <= 30
-                        ? 'text-up'
-                        : 'text-ink'
-                    }`}
-                  >
-                    {rsi}
-                  </span>
-                  <span className="text-[11px] text-muted">
-                    {rsi >= 70 ? 'Sobrecompra' : rsi <= 30 ? 'Sobrevendido' : 'Neutral'}
-                  </span>
-                </div>
-              );
-            },
-            align: 'right' as const,
-            width: '14%',
+            header: 'Paridad',
+            accessor: (a) => (a.parityPercent === undefined ? <Missing /> : `${fixed(a.parityPercent, 1)}%`),
+            rawAccessor: (a) => a.parityPercent,
+            align: 'right',
           },
           {
-            header: 'Rango 52 semanas',
-            accessor: (asset: MarketAsset) => {
-              if (!asset.fiftyTwoWeekHigh || !asset.fiftyTwoWeekLow) {
-                return <span className="text-xs text-muted">-</span>;
-              }
-              const progress = Math.min(
-                100,
-                Math.max(
-                  10,
-                  ((asset.lastPrice.amount - asset.fiftyTwoWeekLow) /
-                    (asset.fiftyTwoWeekHigh - asset.fiftyTwoWeekLow)) *
-                    100
-                )
-              );
-              return (
-                <div className="w-24 ml-auto flex flex-col items-end gap-1">
-                  <div className="w-full bg-line h-1.5 rounded-full overflow-hidden">
-                    <div className="bg-brand h-full rounded-full" style={{ width: `${progress}%` }} />
-                  </div>
-                  <span className="text-[11px] num text-muted">
-                    Min ${fixed(asset.fiftyTwoWeekLow, 0)} - Max ${fixed(asset.fiftyTwoWeekHigh, 0)}
-                  </span>
-                </div>
-              );
-            },
-            align: 'right' as const,
-            width: '14%',
+            header: 'Duración',
+            accessor: (a) =>
+              a.modifiedDurationYears === undefined ? <Missing /> : `${fixed(a.modifiedDurationYears, 1)} años`,
+            rawAccessor: (a) => a.modifiedDurationYears,
+            align: 'right',
           },
-        ]),
-    {
-      header: 'Acciones',
-      accessor: (asset) => (
-        <div className="flex items-center justify-end gap-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={(e) => {
-              e.stopPropagation();
-              if (onOpenAnalysis) {
-                onOpenAnalysis(asset.ticker);
-              }
-            }}
-            icon={<BarChart2 size={13} className="text-ink hover:text-brand" />}
-            title="Ver análisis cuantitativo y fundamental"
-            className="px-2 py-1 h-7 text-xs"
-          >
-            Análisis
-          </Button>
-        </div>
-      ),
-      align: 'right',
-      width: '12%',
-    },
+          { header: 'Vence', accessor: (a) => a.maturityDate ?? '', align: 'right' },
+        ] satisfies Column<MarketAsset>[])
+      : ([
+          { header: '30 días', accessor: (a) => <Change value={a.variationMonth} />, rawAccessor: (a) => a.variationMonth, align: 'right' },
+          { header: '1 año', accessor: (a) => <Change value={a.variationYear} />, rawAccessor: (a) => a.variationYear, align: 'right' },
+          { header: 'Mínimo y máximo de 1 año', accessor: (a) => <YearRange asset={a} />, align: 'right' },
+        ] satisfies Column<MarketAsset>[])),
   ];
+
+  const sortKeys: readonly SortKey[] =
+    kind === 'bonds' ? ['ticker', 'tirPercent', 'variation24h'] : ['variation24h', 'variationMonth', 'variationYear', 'ticker'];
 
   return (
     <div className="space-y-3">
-      {/* Search y Quick Sort Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-muted px-1 pb-1">
-        {/* Search input */}
-        <div className="relative max-w-xs w-full">
-          <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" />
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="relative w-full sm:max-w-xs">
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
           <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Filtrar por ticker o nombre..."
-            className="w-full pl-8 pr-3 py-1.5 bg-sunken border border-line rounded-xl text-xs text-ink placeholder:text-faint focus:outline-none focus:border-brand transition-colors"
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label="Filtrar activos"
+            placeholder="Filtrar por nombre"
+            className="app-input-control h-10 pl-9"
           />
         </div>
-
-        {/* Sort Buttons */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-          <span className="label text-faint shrink-0">Ordenar:</span>
-          <button
-            onClick={() => handleSort('variation24h')}
-            className={`px-2.5 py-1 rounded-xl text-[11px] num font-semibold border shrink-0 transition-all ${
-              sortField === 'variation24h'
-                ? 'bg-brand text-on-brand border-ink'
-                : 'bg-sunken text-ink hover:bg-line border-line'
-            }`}
+        <div className="flex items-center gap-2">
+          <select
+            value={sort.key}
+            aria-label="Ordenar por"
+            onChange={(e) => {
+              const key = sortKeys.find((k) => k === e.target.value) ?? sortKeys[0];
+              setSort({ key, descending: key !== 'ticker' });
+            }}
+            className="app-input-control h-10"
           >
-            Mayor var 24h {sortField === 'variation24h' && (sortOrder === 'desc' ? '↓' : '↑')}
-          </button>
+            {sortKeys.map((k) => (
+              <option key={k} value={k}>
+                {SORT_LABELS[k]}
+              </option>
+            ))}
+          </select>
           <button
-            onClick={() => handleSort('lastPrice')}
-            className={`px-2.5 py-1 rounded-xl text-[11px] num font-semibold border shrink-0 transition-all ${
-              sortField === 'lastPrice'
-                ? 'bg-brand text-on-brand border-ink'
-                : 'bg-sunken text-ink hover:bg-line border-line'
-            }`}
+            type="button"
+            onClick={() => setSort((s) => ({ ...s, descending: !s.descending }))}
+            aria-label={sort.descending ? 'De mayor a menor' : 'De menor a mayor'}
+            className={clsx('h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-lg border border-line text-muted hover:text-brand')}
           >
-            Precio {sortField === 'lastPrice' && (sortOrder === 'desc' ? '↓' : '↑')}
+            {sort.descending ? <ArrowDown size={16} /> : <ArrowUp size={16} />}
           </button>
-          {showBondMetrics && (
-            <button
-              onClick={() => handleSort('tir')}
-              className={`px-2.5 py-1 rounded-xl text-[11px] num font-semibold border shrink-0 transition-all ${
-                sortField === 'tir'
-                  ? 'bg-brand text-on-brand border-ink'
-                  : 'bg-sunken text-ink hover:bg-line border-line'
-              }`}
-            >
-              Mayor TIR {sortField === 'tir' && (sortOrder === 'desc' ? '↓' : '↑')}
-            </button>
-          )}
         </div>
       </div>
-
       <Table
-        title="Cotizaciones de Mercado en vivo"
-        exportable="cotizaciones_mercado_byma"
+        title={`${rows.length} activos`}
+        exportable={exportName}
         columns={columns}
-        data={sortedAssets}
-        keyExtractor={(item) => item.ticker}
-        onRowClick={(item) => {
-          if (onOpenAnalysis) {
-            onOpenAnalysis(item.ticker);
-          } else if (onSelectAsset) {
-            onSelectAsset(item);
-          }
-        }}
+        data={rows}
+        keyExtractor={(a) => a.ticker}
+        onRowClick={(a) => onSelect(a.ticker)}
       />
     </div>
   );

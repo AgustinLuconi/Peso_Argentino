@@ -81,16 +81,16 @@ export const DataSourcesView: React.FC = () => {
     {
       id: 'byma-nyse',
       name: 'Bolsas y Mercados Argentinos y Wall Street ADRs',
-      provider: 'BYMA / Bolsar / NYSE / NASDAQ',
+      provider: 'data912 y Yahoo Finance',
       type: 'Feed de Precios Financieros',
-      endpoint: 'https://data.byma.com.ar / Markets Engine',
+      endpoint: 'https://data912.com',
       updateFrequency: 'Horario bursátil 11:00 a 17:00 hs',
       cacheTtlFormatted: '1 Minuto',
       ttlMs: CACHE_TTL.MARKET_ASSETS,
       status: 'online',
       latency: '95 ms',
       description:
-        'Acciones del Panel Líder Merval, ADRs en Nueva York (GGAL, YPF, BMA), Bonos soberanos en dólares (AL30, GD30) y curva de Letras del Tesoro (Lecaps).',
+        'Acciones, CEDEARs, ADRs y bonos desde data912, con demora. Yahoo Finance cubre los índices, las materias primas, las cripto y lo que falte. Las Lecaps vienen de ArgentinaDatos.',
     },
     {
       id: 'bora-rigi',

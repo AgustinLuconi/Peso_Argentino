@@ -23,7 +23,7 @@ const GROUPS = [
       { keys: ['1'], desc: 'Dólar y brecha' },
       { keys: ['2'], desc: 'Acciones y bonos' },
       { keys: ['3'], desc: 'Lecaps y Boncaps' },
-      { keys: ['4'], desc: 'Bonos AL30 y GD30' },
+      { keys: ['4'], desc: 'Calculadora de bonos' },
       { keys: ['5'], desc: 'Banco Central' },
       { keys: ['6'], desc: 'Política y leyes' },
       { keys: ['7'], desc: 'Noticias' },
