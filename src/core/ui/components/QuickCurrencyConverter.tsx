@@ -28,7 +28,7 @@ export const QuickCurrencyConverter: React.FC<QuickCurrencyConverterProps> = ({ 
   useEffect(() => {
     if (!isOpen) return;
     let alive = true;
-    new DolarApiQuoteRepository().getDashboardMetrics().then((d) => alive && setQuotes(d.quotes));
+    new DolarApiQuoteRepository().getDashboardMetrics().then((d) => alive && setQuotes(d.quotes)).catch(() => undefined);
     return () => {
       alive = false;
     };

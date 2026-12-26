@@ -15,10 +15,10 @@ export interface MarketQuoteProps {
   name: string;
   buyPrice: number;
   sellPrice: number;
-  variation24h: number;
+  /** Contra el día anterior. `null` si no se conoce. */
+  variation24h: number | null;
   historicalSparkline: number[];
   updatedAt: string;
-  spreadPercentage?: number;
 }
 
 export class MarketQuote {
@@ -26,7 +26,7 @@ export class MarketQuote {
   readonly name: string;
   readonly buyPrice: Money;
   readonly sellPrice: Money;
-  readonly variation24h: Percentage;
+  readonly variation24h: Percentage | null;
   readonly historicalSparkline: number[];
   readonly updatedAt: string;
 
@@ -35,7 +35,7 @@ export class MarketQuote {
     this.name = props.name;
     this.buyPrice = Money.of(props.buyPrice, 'ARS');
     this.sellPrice = Money.of(props.sellPrice, 'ARS');
-    this.variation24h = Percentage.of(props.variation24h);
+    this.variation24h = props.variation24h === null ? null : Percentage.of(props.variation24h);
     this.historicalSparkline = props.historicalSparkline;
     this.updatedAt = props.updatedAt;
   }

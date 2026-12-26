@@ -16,6 +16,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
+    "check:macro": "tsx server/scripts/checkMacro.ts",
     "check:mercado": "tsx server/scripts/checkMarketSources.ts",
     "check:correo": "tsx server/scripts/checkNewsletter.ts",
     "sync:macro": "tsx server/src/core/sync/SyncMacroData.ts",

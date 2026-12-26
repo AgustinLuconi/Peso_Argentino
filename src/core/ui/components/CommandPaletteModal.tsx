@@ -37,6 +37,8 @@ interface CommandItem {
   action: () => void;
 }
 
+const RATE_KINDS = ['blue', 'mep', 'ccl', 'oficial'] as const;
+
 export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   isOpen,
   onClose,
@@ -44,7 +46,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   onOpenAiCopilot,
   onOpenConverter,
 }) => {
-  const { theme, toggleTheme, displayCurrency, setDisplayCurrency, referenceUsdRate } = useApp();
+  const { theme, toggleTheme, displayCurrency, setDisplayCurrency, dollarRates } = useApp();
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
 
@@ -53,25 +55,20 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
     const trimmed = query.trim().toLowerCase();
     if (!trimmed) return null;
 
-    const mepRef = referenceUsdRate > 0 ? referenceUsdRate : 1335.5;
-
     // Detectar patrones de conversión tipo: "1000 usd", "100 usd a mep", "50000 ars a usd"
     const usdMatch = trimmed.match(/^(\d+(?:[.,]\d+)?)\s*(?:usd|dolares|u\$s|\$usd)(?:\s*(?:a|to|en)?\s*(blue|mep|ccl|oficial))?$/);
     if (usdMatch) {
       const amount = parseFloat(usdMatch[1].replace(',', '.'));
-      const targetRateKey = usdMatch[2] || 'mep';
-      let rate = mepRef;
-      if (targetRateKey === 'blue') rate = mepRef * 1.035;
-      else if (targetRateKey === 'ccl') rate = mepRef * 1.01;
-      else if (targetRateKey === 'oficial') rate = 1080;
-      else rate = mepRef;
+      const kind = RATE_KINDS.find((k) => k === usdMatch[2]) ?? 'mep';
+      const rate = dollarRates[kind];
+      if (!rate) return null;
 
       const convertedArs = amount * rate;
       return {
         type: 'conversion',
         title: `Conversión: US$ ${amount.toLocaleString('es-AR')} × $${rate.toLocaleString('es-AR', { maximumFractionDigits: 2 })}`,
         result: `$${convertedArs.toLocaleString('es-AR', { maximumFractionDigits: 2 })} ARS`,
-        subtitle: `Cotización utilizada: Dólar ${targetRateKey.toUpperCase()} ($${rate.toLocaleString('es-AR', { maximumFractionDigits: 2 })})`,
+        subtitle: `Cotización utilizada: Dólar ${kind.toUpperCase()} ($${rate.toLocaleString('es-AR', { maximumFractionDigits: 2 })})`,
       };
     }
 
@@ -96,7 +93,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
     }
 
     return null;
-  }, [query, referenceUsdRate]);
+  }, [query, dollarRates]);
 
   const allItems: CommandItem[] = useMemo(() => {
     return [

@@ -1,19 +1,13 @@
-import { BcraBalanceSheet } from '../domain/BcraBalanceSheet';
-import { InterestRateMetric } from '../domain/InterestRateMetric';
+import { MacroOverview } from '@core/domain/MacroOverview';
 import { MacroComparativeData } from '../domain/MacroComparativeSeries';
 
 export interface InstitutionalStatsDto {
-  balanceSheet: BcraBalanceSheet;
-  rates: InterestRateMetric[];
-  series: MacroComparativeData;
-  tradeBalanceSummary: {
-    exportsUsd: number;
-    importsUsd: number;
-    surplusUsd: number;
-    period: string;
-  };
+  readonly macro: MacroOverview;
+  /** Una serie sin puntos no tiene datos. */
+  readonly series: MacroComparativeData;
 }
 
+/** Falla con un error si el servidor no responde. No hay valores de respaldo. */
 export interface InstitutionalStatsRepositoryPort {
   getInstitutionalStats(): Promise<InstitutionalStatsDto>;
 }

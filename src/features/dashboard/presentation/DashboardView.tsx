@@ -5,8 +5,8 @@ import { AnimatedNumber } from '@core/ui/components/AnimatedNumber';
 import { Badge, BadgeVariant } from '@core/ui/components/Badge';
 import { Button } from '@core/ui/components/Button';
 import { Loader } from '@core/ui/components/Loader';
+import { LoadError } from '@core/ui/components/LoadError';
 import { PageHeader } from '@core/ui/components/PageHeader';
-import { GetDashboardMetricsUseCase } from '../application/GetDashboardMetricsUseCase';
 import { DashboardMetricsDto } from '../application/DashboardRepositoryPort';
 import { DolarApiQuoteRepository } from '../infrastructure/DolarApiQuoteRepository';
 import { DollarLadder } from './DollarLadder';
@@ -15,7 +15,7 @@ import { BreachHistoryChart } from './BreachHistoryChart';
 import { ExecutiveSummaryCard } from './ExecutiveSummaryCard';
 
 const REFRESH_EVERY_MS = 30_000;
-const useCase = new GetDashboardMetricsUseCase(new DolarApiQuoteRepository());
+const repository = new DolarApiQuoteRepository();
 
 const SECTION_IDS: Readonly<Record<string, string>> = {
   quotes: 'quotes-section',
@@ -35,17 +35,21 @@ export const DashboardView: React.FC<{ activeSubItem?: string | null }> = ({ act
   const { navigateTo } = useApp();
   const [data, setData] = useState<DashboardMetricsDto | null>(null);
   const [updatedAt, setUpdatedAt] = useState('');
+  const [hasFailed, setHasFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let alive = true;
     const load = async () => {
       try {
-        const result = await useCase.execute();
-        if (!alive || !result) return;
+        const result = await repository.getDashboardMetrics();
+        if (!alive) return;
         setData(result);
+        setHasFailed(false);
         setUpdatedAt(new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }));
       } catch (err) {
-        console.error('[DashboardView] Error fetching metrics:', err);
+        console.warn('[DashboardView]', err);
+        if (alive) setHasFailed(true);
       }
     };
     load();
@@ -54,14 +58,27 @@ export const DashboardView: React.FC<{ activeSubItem?: string | null }> = ({ act
       alive = false;
       clearInterval(id);
     };
-  }, []);
+  }, [attempt]);
 
   const isReady = data !== null;
   useEffect(() => {
     if (isReady && activeSubItem) document.getElementById(SECTION_IDS[activeSubItem])?.scrollIntoView();
   }, [activeSubItem, isReady]);
 
-  if (!data) return <Loader label="Buscando las cotizaciones" />;
+  if (!data) {
+    return hasFailed ? (
+      <LoadError
+        title="No pudimos traer el dólar"
+        detail="Ni el servidor ni DolarApi respondieron. Revisá tu conexión y probá de nuevo."
+        onRetry={() => {
+          setHasFailed(false);
+          setAttempt((n) => n + 1);
+        }}
+      />
+    ) : (
+      <Loader label="Buscando las cotizaciones" />
+    );
+  }
 
   const official = data.quotes.find((q) => q.type === 'oficial' || q.type === 'mayorista')?.sellPrice;
   const ccl = data.quotes.find((q) => q.type === 'ccl')?.sellPrice;
@@ -114,10 +131,15 @@ export const DashboardView: React.FC<{ activeSubItem?: string | null }> = ({ act
 
       <section id="macro-section" aria-labelledby="macro-title">
         <h2 id="macro-title" className="mb-3">
-          La economía en cinco datos
+          La economía hoy
         </h2>
-        {/* La brecha ya encabeza la página */}
-        <MacroPanel kpis={data.kpis.filter((k) => k.id !== 'brecha-promedio')} />
+        {data.kpis.length > 0 ? (
+          <MacroPanel kpis={data.kpis} />
+        ) : (
+          <p role="status" className="app-card-surface p-5 text-sm text-muted">
+            El servidor está despertando. Estos datos aparecen solos en menos de un minuto.
+          </p>
+        )}
       </section>
 
       <section id="breach-section" className="grid gap-4 sm:gap-6 xl:grid-cols-3">

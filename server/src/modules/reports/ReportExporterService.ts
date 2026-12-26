@@ -1,4 +1,5 @@
 import { DolarService } from '../dolar/DolarService';
+import { SeriesPoint } from '../macro/bcraSeries';
 import { MacroService } from '../macro/MacroService';
 import { RatesService } from '../rates/RatesService';
 
@@ -13,10 +14,12 @@ export interface DossierReportDto {
     readonly spread: number;
   }[];
   readonly macro: {
-    readonly riesgoPais: number;
-    readonly inflationMonthly: number;
-    readonly reservasUsdM: number;
-    readonly baseMonetariaArsB: number;
+    /** `null`: la fuente no respondió. */
+    readonly riesgoPais: number | null;
+    readonly inflationMonthly: number | null;
+    readonly reservasUsdM: number | null;
+    /** Billones de pesos */
+    readonly baseMonetariaArsB: number | null;
   };
   readonly bankRates: readonly {
     readonly bank: string;
@@ -46,7 +49,7 @@ export class ReportExporterService {
     // Header
     lines.push(`"PESO ARGENTINO INTELLIGENCE - DOSSIER EJECUTIVO DE MERCADO"`);
     lines.push(`"Fecha y Hora de Generación:","${timestamp}"`);
-    lines.push(`"Fuentes Oficiales:","BCRA, INDEC, BNA, BYMA, ArgentinaDatos"`);
+    lines.push(`"Fuentes Oficiales:","BCRA, INDEC, DolarApi, ArgentinaDatos"`);
     lines.push(``);
 
     // Sección 1: Monitor Cambiario & Brechas
@@ -61,12 +64,14 @@ export class ReportExporterService {
 
     // Sección 2: Variables Monetarias & BCRA
     lines.push(`"--- VARIABLES MACROECONÓMICAS Y MONETARIAS BCRA ---"`);
-    lines.push(`"Indicador","Valor","Unidad","Fuente"`);
-    lines.push(`"Riesgo País EMBI+","${macro.riesgoPais.current}","Puntos Básicos (bps)","J.P. Morgan"`);
-    lines.push(`"Inflación Mensual IPC","${macro.inflation.monthly.toFixed(1)}","%","INDEC"`);
-    lines.push(`"Inflación Interanual","${macro.inflation.interannual.toFixed(1)}","%","INDEC"`);
-    lines.push(`"Reservas Internacionales Brutas","${macro.monetary.reservasUsdM}","Millones USD","BCRA"`);
-    lines.push(`"Base Monetaria","${macro.monetary.baseMonetariaArsB}","Miles de Millones ARS","BCRA"`);
+    lines.push(`"Indicador","Valor","Unidad","Fuente","Fecha del dato"`);
+    const macroLine = (name: string, point: SeriesPoint | null, unit: string, source: string, decimals: number) =>
+      lines.push(`"${name}","${point ? point.value.toFixed(decimals) : 'Sin datos'}","${unit}","${source}","${point?.date ?? ''}"`);
+    macroLine('Riesgo País EMBI+', macro.countryRisk, 'Puntos básicos', 'ArgentinaDatos', 0);
+    macroLine('Inflación Mensual IPC', macro.monthlyInflation, '%', 'BCRA / INDEC', 1);
+    macroLine('Inflación Interanual', macro.yearlyInflation, '%', 'BCRA / INDEC', 1);
+    macroLine('Reservas Internacionales Brutas', macro.reserves, 'Millones USD', 'BCRA', 0);
+    macroLine('Base Monetaria', macro.monetaryBase, 'Millones ARS', 'BCRA', 0);
     lines.push(``);
 
     // Sección 3: Tasas de Plazo Fijo
@@ -109,10 +114,10 @@ export class ReportExporterService {
         spread: Number((q.sellPrice - q.buyPrice).toFixed(2)),
       })),
       macro: {
-        riesgoPais: macro.riesgoPais.current,
-        inflationMonthly: macro.inflation.monthly,
-        reservasUsdM: macro.monetary.reservasUsdM,
-        baseMonetariaArsB: macro.monetary.baseMonetariaArsB,
+        riesgoPais: macro.countryRisk?.value ?? null,
+        inflationMonthly: macro.monthlyInflation?.value ?? null,
+        reservasUsdM: macro.reserves?.value ?? null,
+        baseMonetariaArsB: macro.monetaryBase ? macro.monetaryBase.value / 1_000_000 : null,
       },
       bankRates: plazosFijos.slice(0, 15).map((pf) => ({
         bank: pf.entidad,

@@ -1,6 +1,5 @@
 import React, { useState, useMemo } from 'react';
 import { fixed } from '@core/utils/format';
-import { InterestRateMetric } from '../domain/InterestRateMetric';
 import { Card } from '@core/ui/components/Card';
 import { Money } from '@core/domain/Money';
 import {
@@ -35,9 +34,7 @@ const EXTENDED_RATES_DATA: WalletYieldItem[] = [
   { name: 'LEFIs BCRA (Política)', type: 'BCRA', tna: 40.0, tem: 3.29, tea: 48.2, dailyYieldPer100k: 109.5, liquidity: 'inmediata' },
 ];
 
-export const InterestRatesTable: React.FC<{ rates?: InterestRateMetric[] }> = ({
-  rates: _rates,
-}) => {
+export const InterestRatesTable: React.FC = () => {
   const [metricMode, setMetricMode] = useState<'tem' | 'tna' | 'tea' | 'dailyYieldPer100k'>('tem');
   const [filterType, setFilterType] = useState<'ALL' | 'WALLET' | 'BANK' | 'BCRA'>('ALL');
   const [simulationCapital, setSimulationCapital] = useState<number>(500000); // 500k ARS

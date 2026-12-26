@@ -11,7 +11,9 @@ type SeriesKey = 'inflation' | 'reserves' | 'monetaryBase' | 'tradeBalance';
 export const MacroSeriesComparator: React.FC<{ series: MacroComparativeData }> = ({
   series,
 }) => {
-  const { displayCurrency, referenceUsdRate } = useApp();
+  const { displayCurrency: chosenCurrency, referenceUsdRate } = useApp();
+  // Sin cotización del MEP cada serie se muestra en su moneda original
+  const displayCurrency = referenceUsdRate > 0 ? chosenCurrency : null;
   const [activeSeriesKey, setActiveSeriesKey] = useState<SeriesKey>('inflation');
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 
@@ -94,6 +96,11 @@ export const MacroSeriesComparator: React.FC<{ series: MacroComparativeData }> =
         </p>
       )}
 
+      {points.length === 0 ? (
+        <p role="status" className="grid min-h-[16rem] place-items-center text-sm text-muted">
+          La fuente no respondió, así que no hay datos para mostrar.
+        </p>
+      ) : (
       <div className="mt-3">
         <LineChart
           points={points.map((p) => ({ label: p.timestamp, value: p.value }))}
@@ -105,6 +112,7 @@ export const MacroSeriesComparator: React.FC<{ series: MacroComparativeData }> =
           ariaLabel={currentSeries.name}
         />
       </div>
+      )}
     </Card>
   );
 };

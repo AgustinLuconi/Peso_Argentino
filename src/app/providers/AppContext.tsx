@@ -3,6 +3,12 @@ import { NavigationFeatureId } from '@core/ui/layout/SidebarNavigation';
 import { Money, CurrencyCode } from '@core/domain/Money';
 import { defaultStorage } from '@core/infrastructure/LocalStorageAdapter';
 import { smartCache } from '@core/infrastructure/SmartCacheAdapter';
+import { DollarType } from '@features/dashboard/domain/MarketQuote';
+import { DolarApiQuoteRepository } from '@features/dashboard/infrastructure/DolarApiQuoteRepository';
+
+export type DollarRates = Partial<Record<DollarType, number>>;
+
+const quoteRepository = new DolarApiQuoteRepository();
 
 export interface AppContextType {
   activeFeature: NavigationFeatureId;
@@ -28,8 +34,10 @@ export interface AppContextType {
   displayCurrency: 'ARS' | 'USD';
   setDisplayCurrency: (currency: 'ARS' | 'USD') => void;
   toggleDisplayCurrency: () => void;
+  /** Precio de venta de cada dólar. Falta el que no tiene cotización. */
+  dollarRates: DollarRates;
+  /** Dólar MEP, para convertir montos. 0 mientras no hay cotización. */
   referenceUsdRate: number;
-  setReferenceUsdRate: (rate: number) => void;
   formatMoney: (amount: number, fromCurrency?: CurrencyCode, compact?: boolean) => string;
   getMoneyScale: (amount: number, currency?: CurrencyCode) => {
     formatted: string;
@@ -62,7 +70,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Estado de moneda global (Pesos ARS o Dólares USD)
   const [displayCurrency, setDisplayCurrency] = useState<'ARS' | 'USD'>('ARS');
-  const [referenceUsdRate, setReferenceUsdRate] = useState<number>(1215.0);
+  const [dollarRates, setDollarRates] = useState<DollarRates>({});
+  const referenceUsdRate = dollarRates.mep ?? 0;
+
+  useEffect(() => {
+    let alive = true;
+    const load = () =>
+      quoteRepository
+        .getDashboardMetrics()
+        .then(({ quotes }) => alive && setDollarRates(Object.fromEntries(quotes.map((q) => [q.type, q.sellPrice.amount]))))
+        .catch(() => undefined);
+    load();
+    const id = setInterval(load, 60_000);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, [refreshVersion]);
 
   const navigateTo = (feature: NavigationFeatureId, subItem?: string) => {
     setActiveFeature(feature);
@@ -76,7 +100,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Helper para formatear valores respetando la moneda seleccionada y las escalas
   const formatMoney = (amount: number, fromCurrency: CurrencyCode = 'ARS', compact: boolean = true): string => {
-    if (displayCurrency === fromCurrency) {
+    if (displayCurrency === fromCurrency || referenceUsdRate <= 0) {
       return Money.of(amount, fromCurrency).format({ compact });
     }
     // Convertir a la moneda de destino
@@ -139,8 +163,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         displayCurrency,
         setDisplayCurrency,
         toggleDisplayCurrency,
+        dollarRates,
         referenceUsdRate,
-        setReferenceUsdRate,
         formatMoney,
         getMoneyScale,
       }}

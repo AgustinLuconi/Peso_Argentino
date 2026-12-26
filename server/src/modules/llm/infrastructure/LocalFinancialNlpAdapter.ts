@@ -131,7 +131,7 @@ export class LocalFinancialNlpAdapter {
     } else if (query.includes('carry') || query.includes('tasa') || query.includes('plazo fijo')) {
       reply = `**Ecuación de Carry Trade y Rendimiento Real:**
 * **Tasa Nominal Anual (TNA):** Plazos fijos rinden aprox. **19% - 24% TNA** (TEM: ~1.6% - 2.0% mensual).
-* **Inflación INDEC:** Último registro mensual del **2.1%**.
+* **Inflación INDEC:** el último dato mensual está en la pantalla principal.
 * **Estrategia en Pesos:** Con una brecha cambiaria comprimida (~4.5%) y volatilidad controlada, los instrumentos en pesos de corto plazo (Lecaps a 38% TNA) ofrecen rendimiento real positivo en moneda dura.`;
       suggestions.push('¿Cómo funciona la curva de Lecaps?', '¿Cuánto rinde una billetera virtual como Mercado Pago?', '¿Qué es el dólar MEP implícito?');
     } else if (query.includes('al30') || query.includes('gd30') || query.includes('bono') || query.includes('paridad')) {
@@ -148,19 +148,14 @@ export class LocalFinancialNlpAdapter {
       suggestions.push('¿Cuáles son los principales proyectos presentados en el RIGI?', '¿Cómo impacta el RIGI en las acciones de YPF?', '¿Qué es el Paquete Fiscal Ley 27.743?');
     } else if (query.includes('inflacion') || query.includes('ipc') || query.includes('precios')) {
       reply = `**Monitoreo de Inflación INDEC & Expectativas:**
-* **Último Dato:** **2.1% mensual** (Julio 2026).
+* **Último dato:** está en la pantalla principal, con su mes.
 * **Trayectoria Anual:** Se observa un sendero sostenido de desaceleración respecto a los picos de inicio de programa.
 * **Anclas del Programa:** Ancla fiscal (superávit financiero innegociable), ancla monetaria (cero emisión) y ancla cambiaria (crawling peg ordenado).`;
       suggestions.push('¿Cuándo publica el INDEC el próximo informe de IPC?', '¿Qué es el coeficiente UVA y cómo se ajusta?', '¿Cómo influye el tipo de cambio mayorista en los precios?');
     } else {
-      reply = `**Monitor Institucional Peso Argentino:**
-He analizado las variables macroeconómicas actuales del sistema:
-* **Dólares Financieros:** Dólar Oficial ~$1.520 | MEP ~$1.545 | CCL ~$1.589 (Brecha: 4.59%).
-* **Riesgo País:** 505 bps (en zona de mínimos del programa).
-* **Reservas BCRA:** US$ 30.412 Millones con compras netas sostenidas en MULC.
-* **Pasivos Remunerados:** Pases $0 (Eliminados) | Absorción vía LEFIs del Tesoro.
+      reply = `Puedo explicarte cómo funcionan los bonos, las tasas, el dólar, la inflación o el RIGI.
 
-¿Sobre qué instrumento, bono, variable monetaria o ley deseas profundizar?`;
+Los valores de hoy, como el dólar, el riesgo país o las reservas, están en la pantalla principal con su fecha.`;
       suggestions.push('¿Cómo calcular la TIR del bono AL30?', '¿Qué impacto tienen las LEFIs en la tasa del plazo fijo?', '¿Cuáles son los pilares del RIGI?');
     }
 
