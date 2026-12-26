@@ -19,8 +19,7 @@ export class SyncWorker {
       await Promise.allSettled([
         DolarService.getQuotes(),
         MacroService.getOverview(),
-        RatesService.getPlazosFijos(),
-        RatesService.getWallets(),
+        RatesService.getComparison(),
         MarketsService.getMarketOverview(),
         PoliticalService.getOverview(),
         NewsService.getNewsFeed(),
@@ -48,8 +47,7 @@ export class SyncWorker {
       try {
         await Promise.allSettled([
           MacroService.getOverview(),
-          RatesService.getPlazosFijos(),
-          RatesService.getWallets(),
+          RatesService.getComparison(),
         ]);
       } catch (e) {
         console.warn('[SyncWorker] Error auto-refrescando macro/tasas:', e);

@@ -91,7 +91,7 @@ export const InstitutionalStatsView: React.FC<{
 
       {/* Real Rate vs Inflation Simulator */}
       <div id="carry-section">
-        {referenceUsdRate > 0 && <CarryTradeSimulator />}
+        {referenceUsdRate > 0 && <CarryTradeSimulator macro={data.macro} dollar={referenceUsdRate} />}
       </div>
 
       {/* Interest Rates y Trade Balance Grid */}

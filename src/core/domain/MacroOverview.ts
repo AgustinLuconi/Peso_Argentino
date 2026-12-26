@@ -14,6 +14,8 @@ export interface MacroOverview {
   readonly countryRisk: Indicator | null;
   readonly monthlyInflation: Indicator | null;
   readonly yearlyInflation: Indicator | null;
+  /** Mediana de expectativas para los próximos 12 meses, en porcentaje acumulado. */
+  readonly expectedInflation: Indicator | null;
   readonly nextInflationDate: string | null;
   readonly uva: Indicator | null;
   /** Millones de dólares */

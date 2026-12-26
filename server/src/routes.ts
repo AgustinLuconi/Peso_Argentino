@@ -167,10 +167,14 @@ v1Router.get('/rates/plazos-fijos', async (_req: Request, res: Response) => {
   }
 });
 
-v1Router.get('/rates/wallets', async (_req: Request, res: Response) => {
+v1Router.get('/rates/comparison', async (_req: Request, res: Response) => {
   try {
-    const data = await RatesService.getWallets();
-    res.json({ success: true, count: data.length, data });
+    const data = await RatesService.getComparison();
+    if (!data) {
+      res.status(503).json({ success: false, error: 'ArgentinaDatos no respondió' });
+      return;
+    }
+    res.json({ success: true, count: data.options.length, data });
   } catch (error: unknown) {
     res.status(500).json({ success: false, error: getErrorMessage(error) });
   }

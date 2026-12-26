@@ -5,6 +5,7 @@
 import { DolarService } from '../src/modules/dolar/DolarService';
 import { getBreachHistory } from '../src/modules/dolar/dollarHistory';
 import { MacroService } from '../src/modules/macro/MacroService';
+import { RatesService } from '../src/modules/rates/RatesService';
 import { ReportExporterService } from '../src/modules/reports/ReportExporterService';
 
 const main = async () => {
@@ -25,6 +26,11 @@ const main = async () => {
   const breach = await getBreachHistory();
   console.log(`- brecha: ${breach?.length ?? 0} días, de ${breach?.[0].date} a ${breach?.at(-1)?.date}`);
   console.log(`- informe CSV: ${(await ReportExporterService.generateMarketCsv()).split('\r\n').length} líneas`);
+  const comparison = await RatesService.getComparison();
+  console.log('\n| Opción | Tipo | TNA % | Desde | Tope | Fecha | Nota |\n|---|---|---|---|---|---|---|');
+  for (const o of comparison?.options ?? []) {
+    console.log(`| ${o.name} | ${o.kind} | ${o.tna} | ${o.minimum ?? ''} | ${o.limit ?? ''} | ${o.date ?? ''} | ${o.note ?? ''} |`);
+  }
   process.exit(0);
 };
 

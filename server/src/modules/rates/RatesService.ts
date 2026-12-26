@@ -1,67 +1,63 @@
-import { globalCache } from '../../core/cache/MemoryCache';
+import { LastGood } from '../../core/cache/LastGood';
 import { HttpClient } from '../../core/http/HttpClient';
+import { bankName, buildFunds, parseAccounts, parseBanks, SavingsOption } from './savingsOptions';
 
 export interface BankRateDto {
-  entidad: string;
-  tnaClientes: number;
-  tnaNoClientes: number;
-  enlace: string;
+  readonly entidad: string;
+  /** En porcentaje. */
+  readonly tnaClientes: number;
+  /** 0 si el banco no toma plazos fijos de quienes no son clientes. */
+  readonly tnaNoClientes: number;
 }
 
-export interface WalletYieldDto {
-  name: string;
-  tna: number;
-  tem: number;
-  type: 'fintech' | 'bank_fci';
+export interface SavingsComparison {
+  readonly version: 2;
+  readonly options: readonly SavingsOption[];
 }
+
+const BASE = 'https://api.argentinadatos.com/v1/finanzas';
+const cache = new LastGood<readonly SavingsOption[]>(30 * 60 * 1000, 2 * 24 * 60 * 60 * 1000);
+const banks = new LastGood<readonly BankRateDto[]>(30 * 60 * 1000, 2 * 24 * 60 * 60 * 1000);
+
+const nonEmpty = <T>(items: readonly T[]): readonly T[] | null => (items.length > 0 ? items : null);
+const get = (path: string) => HttpClient.get<unknown>(`${BASE}/${path}`, { timeoutMs: 12_000 });
 
 export class RatesService {
-  private static readonly TTL_MS = 60 * 60 * 1000; // 1 hour
-
-  static async getPlazosFijos(): Promise<BankRateDto[]> {
-    return globalCache.getOrSet(
-      'rates_plazos_fijos_v1',
-      async () => {
-        try {
-          const raw = await HttpClient.get<any[]>('https://api.argentinadatos.com/v1/finanzas/tasas/plazoFijo');
-          if (Array.isArray(raw)) {
-            return raw.map((item) => ({
-              entidad: item.entidad || 'Banco',
-              tnaClientes: typeof item.tnaClientes === 'number' ? item.tnaClientes * 100 : 30,
-              tnaNoClientes: typeof item.tnaNoClientes === 'number' ? item.tnaNoClientes * 100 : 30,
-              enlace: item.enlace || '#',
-            }));
-          }
-        } catch (e) {
-          console.warn('[RatesService] Error fetching ArgentinaDatos plazo fijo:', e);
-        }
-
-        return [
-          { entidad: 'BANCO DE LA NACION ARGENTINA', tnaClientes: 30.0, tnaNoClientes: 30.0, enlace: '#' },
-          { entidad: 'BANCO SANTANDER ARGENTINA S.A.', tnaClientes: 28.0, tnaNoClientes: 28.0, enlace: '#' },
-          { entidad: 'BANCO GALICIA Y BUENOS AIRES S.A.U.', tnaClientes: 31.0, tnaNoClientes: 31.0, enlace: '#' },
-          { entidad: 'BANCO BBVA ARGENTINA S.A.', tnaClientes: 29.5, tnaNoClientes: 29.5, enlace: '#' },
-          { entidad: 'BANCO MACRO S.A.', tnaClientes: 32.0, tnaNoClientes: 32.0, enlace: '#' },
-          { entidad: 'BANCO CREDICOOP COOPERATIVO LIMITADO', tnaClientes: 31.0, tnaNoClientes: 31.0, enlace: '#' },
-        ];
-      },
-      RatesService.TTL_MS
-    );
+  /** Plazos fijos a 30 días. Lista vacía si ArgentinaDatos no responde. */
+  static async getPlazosFijos(): Promise<readonly BankRateDto[]> {
+    const rows = await banks.get('plazo-fijo', async () => nonEmpty(parseBanks(await get('tasas/plazoFijo'))));
+    return (rows ?? []).map((r) => ({ ...r, entidad: bankName(r.entidad) }));
   }
 
-  static async getWallets(): Promise<WalletYieldDto[]> {
-    return globalCache.getOrSet(
-      'rates_wallets_v1',
-      async () => {
-        return [
-          { name: 'Mercado Pago (FCI Bapro)', tna: 28.4, tem: 2.33, type: 'fintech' },
-          { name: 'Personal Pay (FCI Delta)', tna: 31.2, tem: 2.56, type: 'fintech' },
-          { name: 'Ualá (Ualintec FCI)', tna: 30.5, tem: 2.51, type: 'fintech' },
-          { name: 'Naranja X (Cuenta Remunerada)', tna: 33.0, tem: 2.71, type: 'fintech' },
-          { name: 'Prex (FCI Allaria)', tna: 29.8, tem: 2.45, type: 'fintech' },
-        ];
-      },
-      RatesService.TTL_MS
-    );
+  /** Cuentas remuneradas, fondos de billeteras y plazos fijos. `null` si no respondió ninguna fuente. */
+  static async getComparison(): Promise<SavingsComparison | null> {
+    const [accounts, funds, terms] = await Promise.all([
+      cache.get('cuentas', async () => nonEmpty(parseAccounts(await get('fci/otros/ultimo'), new Date()))),
+      cache.get('fondos', async () => {
+        const [last, previous] = await Promise.all([
+          get('fci/mercadoDinero/ultimo'),
+          get('fci/mercadoDinero/penultimo'),
+        ]);
+        return nonEmpty(buildFunds(last, previous, new Date()));
+      }),
+      this.getPlazosFijos(),
+    ]);
+    const options = [
+      ...(accounts ?? []),
+      ...(funds ?? []),
+      ...terms.map(
+        (b): SavingsOption => ({
+          id: `plazo-${b.entidad}`,
+          name: b.entidad,
+          kind: 'term',
+          tna: b.tnaClientes,
+          minimum: null,
+          limit: null,
+          note: b.tnaNoClientes > 0 ? null : 'Solo para clientes del banco',
+          date: null,
+        })
+      ),
+    ];
+    return options.length > 0 ? { version: 2, options } : null;
   }
 }

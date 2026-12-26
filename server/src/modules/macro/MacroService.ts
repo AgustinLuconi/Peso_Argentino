@@ -16,6 +16,8 @@ export interface MacroOverviewDto {
   readonly countryRisk: Indicator | null;
   readonly monthlyInflation: Indicator | null;
   readonly yearlyInflation: Indicator | null;
+  /** Expectativas para los próximos 12 meses, en porcentaje acumulado. */
+  readonly expectedInflation: Indicator | null;
   /** AAAA-MM-DD */
   readonly nextInflationDate: string | null;
   readonly uva: Indicator | null;
@@ -97,6 +99,7 @@ export class MacroService {
       nextInflationDate,
       monthlyInflation,
       yearlyInflation,
+      expectedInflation,
       uva,
       reserves,
       monetaryBase,
@@ -113,6 +116,7 @@ export class MacroService {
       getNextInflationDate(),
       bcra('monthlyInflation', 12),
       bcra('yearlyInflation', 12),
+      bcra('expectedInflation', 12),
       bcra('uva', 60),
       bcra('reserves'),
       bcra('monetaryBase'),
@@ -130,6 +134,7 @@ export class MacroService {
       countryRisk: toIndicator(risk),
       monthlyInflation,
       yearlyInflation,
+      expectedInflation,
       nextInflationDate,
       uva,
       reserves,

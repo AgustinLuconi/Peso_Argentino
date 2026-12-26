@@ -125,14 +125,14 @@ export class LocalFinancialNlpAdapter {
     if (query.includes('lefi') || query.includes('pasivo') || query.includes('pase')) {
       reply = `**Régimen de LEFIs y Saneamiento del BCRA:**
 1. **Pases Pasivos en $0:** Se cerró definitivamente el grifo de emisión endógena que generaban los intereses de los pasivos del Banco Central.
-2. **Traspaso al Tesoro:** La administración de la liquidez bancaria ahora se realiza a través de las Letras de Fiscalidad y Liquidez (LEFI) del Tesoro Nacional con una tasa de referencia del **32.0% TNA**.
+2. **Traspaso al Tesoro:** La administración de la liquidez bancaria ahora se realiza a través de las Letras de Fiscalidad y Liquidez (LEFI) del Tesoro Nacional.
 3. **Impacto Macroeconómico:** Neutraliza la expansión monetaria forzada, consolidando la estabilidad del tipo de cambio financiero (MEP/CCL) y conteniendo la brecha.`;
       suggestions.push('¿Cuál es la tasa real del plazo fijo hoy?', '¿Cómo impactan las reservas en el riesgo país?', '¿Qué diferencia hay entre AL30 y GD30?');
     } else if (query.includes('carry') || query.includes('tasa') || query.includes('plazo fijo')) {
       reply = `**Ecuación de Carry Trade y Rendimiento Real:**
-* **Tasa Nominal Anual (TNA):** Plazos fijos rinden aprox. **19% - 24% TNA** (TEM: ~1.6% - 2.0% mensual).
+* **Tasas de hoy:** en la sección Banco Central podés comparar cuentas, fondos y plazos fijos para tu monto.
 * **Inflación INDEC:** el último dato mensual está en la pantalla principal.
-* **Estrategia en Pesos:** Con una brecha cambiaria comprimida (~4.5%) y volatilidad controlada, los instrumentos en pesos de corto plazo (Lecaps a 38% TNA) ofrecen rendimiento real positivo en moneda dura.`;
+* **Carry trade:** consiste en vender dólares, invertir los pesos y recomprar al vencimiento. Ganás en dólares solo si el dólar sube menos que la tasa. El simulador de la misma sección te dice desde qué precio perdés.`;
       suggestions.push('¿Cómo funciona la curva de Lecaps?', '¿Cuánto rinde una billetera virtual como Mercado Pago?', '¿Qué es el dólar MEP implícito?');
     } else if (query.includes('al30') || query.includes('gd30') || query.includes('bono') || query.includes('paridad')) {
       reply = `**Análisis Comparativo AL30 vs GD30:**

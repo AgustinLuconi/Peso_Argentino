@@ -1,4 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { MacroOverview, monthName } from '@core/domain/MacroOverview';
+import { LoadError } from '@core/ui/components/LoadError';
+import { Loader } from '@core/ui/components/Loader';
+import { BackendInstitutionalStatsRepository } from '@features/institutional-stats/infrastructure/BackendInstitutionalStatsRepository';
+import { FixedRateLetra, selectLetras } from '@features/markets/domain/MarketAsset';
+import { useMarkets } from '@features/markets/presentation/useMarkets';
 import { fixed } from '@core/utils/format';
 import {
       Layers,
@@ -16,33 +22,94 @@ import { RealRateProjectorCalculator } from '../application/RealRateProjectorCal
 
 const HORIZONS = ([30, 60, 90, 180, 365] as const).map((days) => ({ id: String(days), days, label: `${days} días` }));
 
+const macroRepository = new BackendInstitutionalStatsRepository();
+
+interface RealRates {
+  /** Mediana de lo que esperan las consultoras, llevada a tasa mensual. */
+  readonly expectedInflation: number;
+  readonly lastInflation: number;
+  readonly lastInflationMonth: string;
+  readonly depositsTna: number;
+  readonly lecap: FixedRateLetra;
+}
+
+const pickLecap = (letras: readonly FixedRateLetra[]): FixedRateLetra | undefined =>
+  [...letras].sort((a, b) => Math.abs(a.daysToMaturity - 90) - Math.abs(b.daysToMaturity - 90))[0];
+
+/** Espera las tasas reales: sin ellas no hay cuenta para mostrar. */
 export const RealRateProjectorView: React.FC = () => {
+  const { data: markets, hasFailed: marketsFailed, retry } = useMarkets();
+  const [macro, setMacro] = useState<MacroOverview | null>(null);
+  const [macroFailed, setMacroFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    setMacroFailed(false);
+    macroRepository
+      .getInstitutionalStats()
+      .then((stats) => alive && setMacro(stats.macro))
+      .catch(() => alive && setMacroFailed(true));
+    return () => {
+      alive = false;
+    };
+  }, [attempt]);
+
+  const lecap = markets ? pickLecap(selectLetras(markets.assets)) : undefined;
+  if (macro?.expectedInflation && macro.monthlyInflation && macro.rates.deposits30 && lecap) {
+    return (
+      <RealRateProjector
+        rates={{
+          expectedInflation: (Math.pow(1 + macro.expectedInflation.value / 100, 1 / 12) - 1) * 100,
+          lastInflation: macro.monthlyInflation.value,
+          lastInflationMonth: monthName(macro.monthlyInflation.date),
+          depositsTna: macro.rates.deposits30.value,
+          lecap,
+        }}
+      />
+    );
+  }
+  return marketsFailed || macroFailed || (macro && markets) ? (
+    <LoadError
+      title="Faltan las tasas de hoy"
+      detail="Necesitamos la inflación, el plazo fijo y una Lecap para hacer la cuenta. Probá de nuevo en un minuto."
+      onRetry={() => {
+        retry();
+        setAttempt((n) => n + 1);
+      }}
+    />
+  ) : (
+    <Loader label="Buscando la inflación y las tasas" />
+  );
+};
+
+const RealRateProjector: React.FC<{ rates: RealRates }> = ({ rates }) => {
   // Escenarios de inflación
   const [selectedScenarioSource, setSelectedScenarioSource] = useState<'rem_bcra' | 'indec_ipc' | 'custom'>('rem_bcra');
-  const [customMonthlyInflation, setCustomMonthlyInflation] = useState<number>(2.5);
+  const [customMonthlyInflation, setCustomMonthlyInflation] = useState<number>(Number(rates.lastInflation.toFixed(1)));
 
   // Plazo de inversión y capital
   const [horizonDays, setHorizonDays] = useState<InvestmentHorizonDays>(90);
   const [initialCapital, setInitialCapital] = useState<number>(1000000);
 
-  // Tasas de instrumentos
-  const [plazoFijoTna, setPlazoFijoTna] = useState<number>(37.0);
-  const [lecapTna, setLecapTna] = useState<number>(39.5);
-  const [cerSpread, setCerSpread] = useState<number>(7.0);
+  // Tasas de instrumentos. La de la Lecap es la nominal que equivale a su tasa mensual
+  const [plazoFijoTna, setPlazoFijoTna] = useState<number>(rates.depositsTna);
+  const [lecapTna, setLecapTna] = useState<number>((rates.lecap.tem * 365) / 30);
+  const [cerSpread, setCerSpread] = useState<number>(0);
 
   const scenario: InflationScenario = {
     source: selectedScenarioSource,
     label:
       selectedScenarioSource === 'rem_bcra'
-        ? 'REM BCRA (2,1% mensual)'
+        ? `Expectativas (${fixed(rates.expectedInflation, 1)}% mensual)`
         : selectedScenarioSource === 'indec_ipc'
-        ? 'Último IPC INDEC (2,2% mensual)'
+        ? `Último IPC (${fixed(rates.lastInflation, 1)}% mensual)`
         : `Personalizado (${fixed(customMonthlyInflation, 1)}% mensual)`,
     monthlyRate:
       selectedScenarioSource === 'rem_bcra'
-        ? 2.1
+        ? rates.expectedInflation
         : selectedScenarioSource === 'indec_ipc'
-        ? 2.2
+        ? rates.lastInflation
         : customMonthlyInflation,
   };
 
@@ -54,12 +121,12 @@ export const RealRateProjectorView: React.FC = () => {
     },
     {
       id: 'lecap',
-      name: 'Lecap S15O4 / Boncap',
+      name: `Lecap ${rates.lecap.ticker}`,
       tnaOrAnnualRate: lecapTna,
     },
     {
       id: 'bono_cer',
-      name: 'Bono CER Indexado (TX26)',
+      name: 'Bono que ajusta por CER',
       tnaOrAnnualRate: 0,
       isInflationLinked: true,
       cerExtraSpreadPercent: cerSpread,
@@ -116,9 +183,9 @@ export const RealRateProjectorView: React.FC = () => {
                   : 'bg-sunken border-line text-muted hover:border-line'
               }`}
             >
-              <div className="font-semibold text-xs">REM BCRA</div>
-              <div className="text-lg num font-semibold mt-0.5">2,1% m/m</div>
-              <div className="text-[11px] text-faint">Relevamiento de Mercado oficial</div>
+              <div className="font-semibold text-xs">Lo que esperan las consultoras</div>
+              <div className="text-lg num font-semibold mt-0.5">{fixed(rates.expectedInflation, 1)}% por mes</div>
+              <div className="text-[11px] text-faint">Promedio a 12 meses, según el BCRA</div>
             </button>
 
             <button
@@ -130,8 +197,8 @@ export const RealRateProjectorView: React.FC = () => {
               }`}
             >
               <div className="font-semibold text-xs">Último IPC INDEC</div>
-              <div className="text-lg num font-semibold mt-0.5">2,2% m/m</div>
-              <div className="text-[11px] text-faint">Dato oficial publicado</div>
+              <div className="text-lg num font-semibold mt-0.5">{fixed(rates.lastInflation, 1)}% por mes</div>
+              <div className="text-[11px] text-faint">Dato de {rates.lastInflationMonth}</div>
             </button>
 
             <button
@@ -194,9 +261,9 @@ export const RealRateProjectorView: React.FC = () => {
             </div>
             <input
               type="range"
-              min="20"
+              min="0"
               max="70"
-              step="0.5"
+              step="0.01"
               value={plazoFijoTna}
               onChange={(e) => setPlazoFijoTna(parseFloat(e.target.value))}
               className="w-full h-2 bg-line rounded-full cursor-pointer"
@@ -211,9 +278,9 @@ export const RealRateProjectorView: React.FC = () => {
             </div>
             <input
               type="range"
-              min="20"
+              min="0"
               max="70"
-              step="0.5"
+              step="0.01"
               value={lecapTna}
               onChange={(e) => setLecapTna(parseFloat(e.target.value))}
               className="w-full h-2 bg-line rounded-full cursor-pointer"
@@ -223,18 +290,20 @@ export const RealRateProjectorView: React.FC = () => {
           {/* Spread CER */}
           <div className="space-y-1.5">
             <div className="flex justify-between items-center text-xs">
-              <span className="label">Spread CER real</span>
+              <span className="label">Tasa real del bono CER</span>
               <span className="num font-semibold text-ink">+{fixed(cerSpread, 1)}%</span>
             </div>
             <input
               type="range"
-              min="1.0"
-              max="15.0"
+              min="0"
+              max="15"
               step="0.5"
               value={cerSpread}
               onChange={(e) => setCerSpread(parseFloat(e.target.value))}
+              aria-label="Tasa real del bono CER"
               className="w-full h-2 bg-line rounded-full cursor-pointer"
             />
+            <p className="text-[11px] text-faint">No tenemos este dato: cargá la que veas en tu bróker.</p>
           </div>
         </div>
       </Card>

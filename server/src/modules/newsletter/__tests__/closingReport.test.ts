@@ -26,6 +26,7 @@ const NO_MACRO: MacroOverviewDto = {
   countryRisk: null,
   monthlyInflation: null,
   yearlyInflation: null,
+  expectedInflation: null,
   nextInflationDate: null,
   uva: null,
   reserves: null,
