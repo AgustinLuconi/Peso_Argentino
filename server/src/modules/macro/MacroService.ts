@@ -1,7 +1,8 @@
 import { globalCache } from '../../core/cache/MemoryCache';
 import { LastGood } from '../../core/cache/LastGood';
 import { HttpClient } from '../../core/http/HttpClient';
-import { BcraKey, getBcraSeries, lastPoint, SeriesPoint, SeriesRow, toMonthly } from './bcraSeries';
+import { localDay } from '../dolar/dollarHistory';
+import { BcraKey, getBcraSeries, lastPoint, SeriesPoint, SeriesRow, toMonthly, untilDay } from './bcraSeries';
 
 export interface Indicator extends SeriesPoint {
   /** Últimos valores en orden cronológico, para el gráfico. */
@@ -86,7 +87,11 @@ export class MacroService {
   }
 
   private static async load(): Promise<MacroOverviewDto> {
-    const bcra = async (key: BcraKey, limit = 20) => toIndicator(await getBcraSeries(key, limit));
+    const today = localDay(new Date());
+    const bcra = async (key: BcraKey, limit = 20) => {
+      const rows = await getBcraSeries(key, limit);
+      return toIndicator(rows && untilDay(rows, today));
+    };
     const [
       risk,
       nextInflationDate,
@@ -108,7 +113,7 @@ export class MacroService {
       getNextInflationDate(),
       bcra('monthlyInflation', 12),
       bcra('yearlyInflation', 12),
-      bcra('uva'),
+      bcra('uva', 60),
       bcra('reserves'),
       bcra('monetaryBase'),
       bcra('publicCash'),

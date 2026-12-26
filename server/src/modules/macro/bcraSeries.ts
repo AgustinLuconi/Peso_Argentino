@@ -57,6 +57,9 @@ export const lastPoint = (rows: readonly SeriesRow[] | null): SeriesPoint | null
   return last ? { ...last, previous: rows?.[rows.length - 2]?.value ?? null } : null;
 };
 
+/** Descarta los valores con fecha futura: la UVA se publica con semanas de anticipación. */
+export const untilDay = (rows: readonly SeriesRow[], day: string): SeriesRow[] => rows.filter((r) => r.date <= day);
+
 /** Deja el último valor de cada mes. */
 export const toMonthly = (rows: readonly SeriesRow[]): SeriesRow[] => {
   const byMonth = new Map(rows.map((r) => [r.date.slice(0, 7), r]));
