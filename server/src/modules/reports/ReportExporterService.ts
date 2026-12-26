@@ -75,7 +75,7 @@ export class ReportExporterService {
     lines.push(``);
 
     // Sección 3: Tasas de Plazo Fijo
-    lines.push(`"--- PANEL DE TASAS DE PLAZO FIJO (32 BANCOS) ---"`);
+    lines.push(`"--- PANEL DE TASAS DE PLAZO FIJO ---"`);
     lines.push(`"Entidad Bancaria","TNA Clientes (%)","TEM Equivalente (%)","TNA No Clientes (%)"`);
     for (const pf of plazosFijos) {
       const tem = (pf.tnaClientes * 30) / 365;

@@ -29,6 +29,8 @@ export const BCRA_SERIES = {
   bankAccounts: 19,
   monthlyInflation: 27,
   yearlyInflation: 28,
+  /** Mediana de expectativas para los próximos 12 meses */
+  expectedInflation: 29,
   uva: 31,
   tamar: 44,
   /** Depósitos del sector privado, en millones de dólares */
