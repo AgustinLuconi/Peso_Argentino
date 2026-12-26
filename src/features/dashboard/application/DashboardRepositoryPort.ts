@@ -1,15 +1,13 @@
 import { MarketQuote } from '../domain/MarketQuote';
 import { MacroKpi } from '../domain/MacroKpi';
-import { TimeSeries } from '@core/domain/TimeSeries';
 
 export interface DashboardMetricsDto {
   quotes: MarketQuote[];
+  /** Solo los indicadores que tienen dato. */
   kpis: MacroKpi[];
-  breachHistory: TimeSeries;
-  lastUpdated: string;
 }
 
+/** Falla con un error si no hay cotizaciones reales. No hay valores de respaldo. */
 export interface DashboardRepositoryPort {
   getDashboardMetrics(): Promise<DashboardMetricsDto>;
-  getDollarQuoteByType(type: string): Promise<MarketQuote | null>;
 }

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Indicator, MacroOverviewDto } from '../../macro/MacroService';
 import { NO_HISTORY } from '../../markets/historyMetrics';
 import type { MarketAssetDto } from '../../markets/MarketsService';
 import { buildClosingReport, ClosingData } from '../closingReport';
-import { getDollars, parseBcraSeries } from '../closingSources';
 import { unsubscribeUrlFor } from '../EmailDispatcherService';
 import { renderEmail } from '../emailTemplate';
 
@@ -19,16 +19,31 @@ const asset = (over: Partial<MarketAssetDto>): MarketAssetDto => ({
   ...over,
 });
 
+const point = (value: number, previous: number, date: string): Indicator => ({ value, previous, date, series: [previous, value] });
+
+const NO_MACRO: MacroOverviewDto = {
+  version: 2,
+  countryRisk: null,
+  monthlyInflation: null,
+  yearlyInflation: null,
+  nextInflationDate: null,
+  uva: null,
+  reserves: null,
+  monetaryBase: null,
+  publicCash: null,
+  bankCash: null,
+  bankAccounts: null,
+  privateUsdDeposits: null,
+  rates: { deposits30: null, badlar: null, tm20: null, tamar: null },
+};
+
 const base: ClosingData = {
   now: new Date('2026-12-23T20:30:00Z'),
-  dollars: new Map([
-    ['mayorista', { buy: 1620, sell: 1629, change: 0.1 }],
-    ['contadoconliqui', { buy: 1748.8, sell: 1751.3, change: null }],
-  ]),
-  bonds: new Map([
-    ['AL30', { price: 88550, change: 1 }],
-    ['AL30D', { price: 53.19, change: 1 }],
-  ]),
+  dollars: [
+    { type: 'mayorista', buyPrice: 1620, sellPrice: 1629, variation24h: 0.1, isImplied: false },
+    { type: 'ccl', buyPrice: 1748.8, sellPrice: 1751.3, variation24h: null, isImplied: false },
+    { type: 'mep', buyPrice: 1664.79, sellPrice: 1664.79, variation24h: 0, isImplied: true },
+  ],
   markets: {
     indices: [
       { name: 'S&P Merval en pesos', value: 2848945, currency: 'ARS', variation24h: null, asOf: '2026-12-23T20:00:00.000Z' },
@@ -40,9 +55,12 @@ const base: ClosingData = {
       asset({ ticker: 'AL30D', name: 'Bonar 2030', category: 'bonos-usd', currency: 'USD', price: 53.19, tirPercent: 13.45 }),
     ],
   },
-  bcra: { reserves: { value: 52115, previous: 52131, date: '2026-12-22' } },
-  countryRisk: { value: 791, previous: 800, date: '2026-12-23' },
-  nextInflation: '2027-01-14',
+  macro: {
+    ...NO_MACRO,
+    reserves: point(52115, 52131, '2026-12-22'),
+    countryRisk: point(791, 800, '2026-12-23'),
+    nextInflationDate: '2027-01-14',
+  },
 };
 
 const section = (data: ClosingData, title: string) => buildClosingReport(data).sections.find((s) => s.title === title);
@@ -58,21 +76,18 @@ describe('Correo de cierre', () => {
     expect(subject).toBe('Cierre del 23/12: dólar MEP a $ 1.665 y riesgo país en 791');
   });
 
-  it('calcula el MEP con el AL30 cuando falta una cotización confiable', () => {
+  it('un MEP calculado con el AL30 muestra un solo precio y lo aclara', () => {
     const row = section(base, 'Dólar')?.rows.find((r) => r.label === 'MEP');
     expect(row?.cells).toEqual(['', '$ 1.664,79']);
-    expect(row?.change).toBeCloseTo(0, 6);
+    expect(row?.note).toBe('Calculado con el AL30');
   });
 
   it('omite lo que no tiene dato', () => {
     const empty: ClosingData = {
       ...base,
-      dollars: new Map(),
-      bonds: new Map(),
+      dollars: [],
       markets: { indices: [], assets: [] },
-      bcra: {},
-      countryRisk: null,
-      nextInflation: null,
+      macro: NO_MACRO,
     };
     const report = buildClosingReport(empty);
     expect(report.sections).toEqual([]);
@@ -94,34 +109,10 @@ describe('Correo de cierre', () => {
   });
 });
 
-describe('Fuentes del correo', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    vi.unstubAllEnvs();
-  });
+describe('Enlace de baja', () => {
+  afterEach(() => vi.unstubAllEnvs());
 
-  it('toma el último y el anterior del BCRA', () => {
-    const raw = { results: [{ detalle: [{ fecha: '2026-12-22', valor: 52115 }, { fecha: '2026-12-21', valor: 52131 }] }] };
-    expect(parseBcraSeries(raw)).toEqual({ date: '2026-12-22', value: 52115, previous: 52131 });
-    expect(parseBcraSeries({ results: [] })).toBeNull();
-  });
-
-  it('descarta una punta vendedora absurda y compara con el último día publicado', async () => {
-    vi.stubGlobal('fetch', async (url: string) => {
-      if (url.endsWith('/v1/dolares')) {
-        return Response.json([
-          { casa: 'bolsa', compra: 1597, venta: 1928.8, fechaActualizacion: '2026-12-24T23:25:00.000Z' },
-          { casa: 'blue', compra: 1685, venta: 1705, fechaActualizacion: '2026-12-24T23:25:00.000Z' },
-        ]);
-      }
-      return url.endsWith('/2026/12/22') ? Response.json({ compra: 1680, venta: 1700 }) : new Response('', { status: 404 });
-    });
-    const quotes = await getDollars();
-    expect(quotes.has('bolsa')).toBe(false);
-    expect(quotes.get('blue')?.change).toBeCloseTo(0.294, 3);
-  });
-
-  it('el enlace de baja es una dirección completa', () => {
+  it('es una dirección completa', () => {
     vi.stubEnv('NEWSLETTER_ADMIN_KEY', 'prueba');
     vi.stubEnv('PUBLIC_BACKEND_URL', '');
     vi.stubEnv('RENDER_EXTERNAL_URL', 'https://ejemplo.onrender.com');

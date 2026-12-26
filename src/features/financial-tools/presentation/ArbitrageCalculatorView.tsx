@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { decimal, fixed } from '@core/utils/format';
 import { Card } from '@core/ui/components/Card';
+import { Loader } from '@core/ui/components/Loader';
+import { LoadError } from '@core/ui/components/LoadError';
 import { Badge } from '@core/ui/components/Badge';
 import { Segmented } from '@core/ui/components/Segmented';
 import { DolarApiQuoteRepository } from '@features/dashboard/infrastructure/DolarApiQuoteRepository';
@@ -17,34 +19,40 @@ const BASES = [
   { id: 'ccl', label: 'CCL' },
 ] as const;
 
-/** Respaldo hasta que llegan las cotizaciones. */
-const REFERENCE_PRICES: readonly CurrencyPricePoint[] = [
-  { code: 'oficial', label: 'Dólar oficial', buyPrice: 1028.5, sellPrice: 1068.5 },
-  { code: 'blue', label: 'Dólar blue', buyPrice: 1200, sellPrice: 1220 },
-  { code: 'mep', label: 'Dólar MEP', buyPrice: 1188.2, sellPrice: 1192.4 },
-  { code: 'ccl', label: 'Contado con liqui', buyPrice: 1212, sellPrice: 1218.9 },
-  { code: 'cripto', label: 'Dólar cripto', buyPrice: 1210.5, sellPrice: 1215 },
-];
+const LABELS: Readonly<Partial<Record<CurrencyType, string>>> = {
+  oficial: 'Dólar oficial',
+  blue: 'Dólar blue',
+  mep: 'Dólar MEP',
+  ccl: 'Contado con liqui',
+  cripto: 'Dólar cripto',
+};
 
 export const ArbitrageCalculatorView: React.FC = () => {
-  const [prices, setPrices] = useState<readonly CurrencyPricePoint[]>(REFERENCE_PRICES);
+  const [prices, setPrices] = useState<readonly CurrencyPricePoint[]>([])
+  const [hasFailed, setHasFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
-  // Reemplaza los precios de referencia por la última cotización disponible
   useEffect(() => {
     let alive = true;
-    new DolarApiQuoteRepository().getDashboardMetrics().then(({ quotes }) => {
-      if (!alive) return;
-      setPrices((prev) =>
-        prev.map((p) => {
-          const quote = quotes.find((q) => q.type === p.code);
-          return quote ? { ...p, buyPrice: quote.buyPrice.amount, sellPrice: quote.sellPrice.amount } : p;
-        })
-      );
-    });
+    setHasFailed(false);
+    new DolarApiQuoteRepository()
+      .getDashboardMetrics()
+      .then(({ quotes }) => {
+        if (!alive) return;
+        setPrices(
+          quotes.flatMap((q) => {
+            const label = LABELS[q.type as CurrencyType];
+            return label
+              ? [{ code: q.type as CurrencyType, label, buyPrice: q.buyPrice.amount, sellPrice: q.sellPrice.amount }]
+              : [];
+          })
+        );
+      })
+      .catch(() => alive && setHasFailed(true));
     return () => {
       alive = false;
     };
-  }, []);
+  }, [attempt]);
 
   const [baseCurrency, setBaseCurrency] = useState<BaseCurrency>('oficial');
 
@@ -59,9 +67,21 @@ export const ArbitrageCalculatorView: React.FC = () => {
   // Cálculos dinámicos
   const crossSpreads = ArbitrageCalculator.calculateCrossSpreads(prices, baseCurrency);
 
-  const mepPrice = prices.find((p) => p.code === 'mep')?.sellPrice || 1205.0;
-  const cclPrice = prices.find((p) => p.code === 'ccl')?.sellPrice || 1215.0;
-  const usdtPrice = prices.find((p) => p.code === 'cripto')?.sellPrice || 1212.0;
+  const mepPrice = prices.find((p) => p.code === 'mep')?.sellPrice ?? 0;
+  const cclPrice = prices.find((p) => p.code === 'ccl')?.sellPrice ?? 0;
+  const usdtPrice = prices.find((p) => p.code === 'cripto')?.sellPrice ?? 0;
+
+  if (!mepPrice || !cclPrice || !usdtPrice) {
+    return hasFailed || prices.length > 0 ? (
+      <LoadError
+        title="Falta alguna cotización"
+        detail="Para comparar necesitamos el MEP, el contado con liqui y el dólar cripto. Probá de nuevo en un minuto."
+        onRetry={() => setAttempt((n) => n + 1)}
+      />
+    ) : (
+      <Loader label="Buscando las cotizaciones" />
+    );
+  }
 
   const cableResult = ArbitrageCalculator.calculateCableArbitrage({
     initialMepAmountUsd: initialMepUsd,

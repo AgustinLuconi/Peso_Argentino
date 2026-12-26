@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { API_CONFIG } from '@core/config/api.config';
+import { Loader } from '@core/ui/components/Loader';
+import { LoadError } from '@core/ui/components/LoadError';
 import { fixed } from '@core/utils/format';
 import {
   X,
@@ -25,10 +27,10 @@ interface DossierData {
     spread: number;
   }[];
   macro: {
-    riesgoPais: number;
-    inflationMonthly: number;
-    reservasUsdM: number;
-    baseMonetariaArsB: number;
+    riesgoPais: number | null;
+    inflationMonthly: number | null;
+    reservasUsdM: number | null;
+    baseMonetariaArsB: number | null;
   };
   bankRates: {
     bank: string;
@@ -37,29 +39,7 @@ interface DossierData {
   }[];
 }
 
-/** Datos de respaldo para cuando el servidor no responde. */
-const FALLBACK_DOSSIER: DossierData = {
-   title: 'Dossier ejecutivo de mercados y macroeconomía Argentina',
-   generatedAt: '',
-   quotes: [
-     { name: 'Dólar oficial (BNA)', type: 'oficial', buyPrice: 1063.5, sellPrice: 1065.0, spread: 1.5 },
-     { name: 'Dólar bolsa (MEP AL30)', type: 'mep', buyPrice: 1199.0, sellPrice: 1205.0, spread: 6.0 },
-     { name: 'Contado con liquidación', type: 'ccl', buyPrice: 1209.0, sellPrice: 1215.0, spread: 6.0 },
-     { name: 'Dólar libre (Blue)', type: 'blue', buyPrice: 1195.0, sellPrice: 1220.0, spread: 25.0 },
-     { name: 'Dólar cripto (USDT)', type: 'cripto', buyPrice: 1203.0, sellPrice: 1212.0, spread: 9.0 },
-   ],
-   macro: {
-     riesgoPais: 505,
-     inflationMonthly: 2.1,
-     reservasUsdM: 30412,
-     baseMonetariaArsB: 24500,
-   },
-   bankRates: [
-     { bank: 'BANCO DE LA NACION ARGENTINA', tna: 37.0, tem: 3.04 },
-     { bank: 'BANCO SANTANDER ARGENTINA', tna: 35.0, tem: 2.88 },
-     { bank: 'BANCO GALICIA Y BUENOS AIRES', tna: 37.5, tem: 3.08 },
-   ],
- };
+const show = (value: number | null, format: (n: number) => string) => (value === null ? 'Sin datos' : format(value));
 
 export const InstitutionalExportModal: React.FC<InstitutionalExportModalProps> = ({
   isOpen,
@@ -67,26 +47,29 @@ export const InstitutionalExportModal: React.FC<InstitutionalExportModalProps> =
 }) => {
   const [activeFormat, setActiveFormat] = useState<'pdf' | 'csv'>('pdf');
   const [dossierData, setDossierData] = useState<DossierData | null>(null);
+  const [hasFailed, setHasFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [isDownloading, setIsDownloading] = useState<boolean>(false);
 
   useEffect(() => {
     if (!isOpen) return;
     let alive = true;
-    const load = async (): Promise<DossierData> => {
-      try {
-        const res = await fetch(API_CONFIG.getEndpoint('/api/v1/reports/dossier-preview'));
-        const json = res.ok ? await res.json() : null;
-        if (json?.data) return json.data;
-      } catch (err) {
-        console.warn('[InstitutionalExportModal] Sin servidor, se usan datos de respaldo:', err);
-      }
-      return { ...FALLBACK_DOSSIER, generatedAt: new Date().toLocaleString('es-AR') };
-    };
-    load().then((data) => alive && setDossierData(data));
+    setHasFailed(false);
+    fetch(API_CONFIG.getEndpoint('/api/v1/reports/dossier-preview'), { signal: AbortSignal.timeout(90_000) })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const { data }: { data?: DossierData } = await res.json();
+        if (!data) throw new Error('Respuesta sin datos');
+        if (alive) setDossierData(data);
+      })
+      .catch((error) => {
+        console.warn('[InstitutionalExportModal]', error);
+        if (alive) setHasFailed(true);
+      });
     return () => {
       alive = false;
     };
-  }, [isOpen]);
+  }, [isOpen, attempt]);
 
   if (!isOpen) return null;
 
@@ -153,7 +136,18 @@ export const InstitutionalExportModal: React.FC<InstitutionalExportModalProps> =
 
         {/* Modal Scrollable Body */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6 bg-canvas text-ink">
-          {activeFormat === 'pdf' && (
+          {activeFormat === 'pdf' && !dossierData && (
+            hasFailed ? (
+              <LoadError
+                title="No pudimos armar el informe"
+                detail="El servidor no respondió. Si estuvo un rato sin uso, puede tardar un minuto en despertarse."
+                onRetry={() => setAttempt((n) => n + 1)}
+              />
+            ) : (
+              <Loader label="Armando el informe" />
+            )
+          )}
+          {activeFormat === 'pdf' && dossierData && (
             <div className="space-y-6">
               {/* Printable Dossier Preview Card */}
               <div
@@ -171,7 +165,7 @@ export const InstitutionalExportModal: React.FC<InstitutionalExportModalProps> =
                     </p>
                   </div>
                   <div className="text-right text-xs text-muted num">
-                    <div>{dossierData?.generatedAt || new Date().toLocaleString('es-AR')}</div>
+                    <div>{dossierData.generatedAt || new Date().toLocaleString('es-AR')}</div>
                     <div className="text-muted font-semibold"></div>
                   </div>
                 </div>
@@ -183,9 +177,9 @@ export const InstitutionalExportModal: React.FC<InstitutionalExportModalProps> =
                       Riesgo país EMBI+
                     </span>
                     <span className="text-lg font-semibold num text-ink">
-                      {dossierData?.macro.riesgoPais} bps
+                      {show(dossierData.macro.riesgoPais, (n) => `${fixed(n, 0)} puntos`)}
                     </span>
-                    <span className="text-[11px] text-brand block mt-0.5">J.P. Morgan</span>
+                    <span className="text-[11px] text-brand block mt-0.5">ArgentinaDatos</span>
                   </div>
 
                   <div className="p-3 bg-sunken rounded-lg border border-line">
@@ -193,7 +187,7 @@ export const InstitutionalExportModal: React.FC<InstitutionalExportModalProps> =
                       Inflación IPC mensual
                     </span>
                     <span className="text-lg font-semibold num text-ink">
-                      {dossierData?.macro.inflationMonthly}% m/m
+                      {show(dossierData.macro.inflationMonthly, (n) => `${fixed(n, 1)}%`)}
                     </span>
                     <span className="text-[11px] text-brand block mt-0.5">INDEC</span>
                   </div>
@@ -203,7 +197,7 @@ export const InstitutionalExportModal: React.FC<InstitutionalExportModalProps> =
                       Reservas internacionales
                     </span>
                     <span className="text-lg font-semibold num text-ink">
-                      USD {dossierData?.macro.reservasUsdM.toLocaleString('es-AR')} M
+                      {show(dossierData.macro.reservasUsdM, (n) => `US$ ${fixed(n, 0)} M`)}
                     </span>
                     <span className="text-[11px] text-brand block mt-0.5">BCRA</span>
                   </div>
@@ -213,7 +207,7 @@ export const InstitutionalExportModal: React.FC<InstitutionalExportModalProps> =
                       Base monetaria
                     </span>
                     <span className="text-lg font-semibold num text-ink">
-                      ${dossierData?.macro.baseMonetariaArsB.toLocaleString('es-AR')} B
+                      {show(dossierData.macro.baseMonetariaArsB, (n) => `$ ${fixed(n, 1)} billones`)}
                     </span>
                     <span className="text-[11px] text-muted block mt-0.5">BCRA</span>
                   </div>
@@ -234,7 +228,7 @@ export const InstitutionalExportModal: React.FC<InstitutionalExportModalProps> =
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-line">
-                      {dossierData?.quotes.map((q) => (
+                      {dossierData.quotes.map((q) => (
                         <tr key={q.type} className="hover:bg-sunken">
                           <td className="p-2.5 font-medium text-ink">{q.name}</td>
                           <td className="p-2.5 text-right num text-muted">
@@ -266,7 +260,7 @@ export const InstitutionalExportModal: React.FC<InstitutionalExportModalProps> =
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-line">
-                      {dossierData?.bankRates.map((b) => (
+                      {dossierData.bankRates.map((b) => (
                         <tr key={b.bank} className="hover:bg-sunken">
                           <td className="p-2 text-ink">{b.bank}</td>
                           <td className="p-2 text-right num font-semibold text-ink">
@@ -283,7 +277,7 @@ export const InstitutionalExportModal: React.FC<InstitutionalExportModalProps> =
 
                 {/* Footer compliance */}
                 <div className="pt-4 border-t border-line text-center text-[11px] text-muted">
-                  Documento generado por <strong>Peso Argentino</strong>. Fuente de datos: BCRA, BNA, INDEC y BYMA.
+                  Documento generado por <strong>Peso Argentino</strong>. Fuente de datos: BCRA, INDEC, DolarApi y ArgentinaDatos.
                 </div>
               </div>
             </div>

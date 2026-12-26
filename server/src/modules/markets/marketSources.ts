@@ -1,3 +1,4 @@
+import { LastGood } from '../../core/cache/LastGood';
 import { HttpClient } from '../../core/http/HttpClient';
 
 /** Dato junto con el momento en que se obtuvo. */
@@ -88,32 +89,13 @@ export const parseLetras = (raw: unknown): Dated<LetraQuote[]> | null => {
   return { data: letras, asOf: asOf.toISOString() };
 };
 
+/** La última respuesta buena se reutiliza hasta un día, con su hora original. */
 const FRESH_MS = 60_000;
 const MAX_STALE_MS = 24 * 60 * 60 * 1000;
 
-/** Guarda la última respuesta buena. Si la fuente falla la reutiliza hasta un día, con su hora original. */
-class LastGood<T> {
-  private readonly entries = new Map<string, { readonly at: number; readonly value: Dated<T> }>();
-
-  async get(key: string, load: () => Promise<Dated<T> | null>): Promise<Dated<T> | null> {
-    const entry = this.entries.get(key);
-    if (entry && Date.now() - entry.at < FRESH_MS) return entry.value;
-    try {
-      const value = await load();
-      if (value) {
-        this.entries.set(key, { at: Date.now(), value });
-        return value;
-      }
-    } catch (error) {
-      console.warn(`[marketSources] ${key}:`, error instanceof Error ? error.message : error);
-    }
-    return entry && Date.now() - entry.at < MAX_STALE_MS ? entry.value : null;
-  }
-}
-
-const panels = new LastGood<Map<string, PanelQuote>>();
-const letras = new LastGood<LetraQuote[]>();
-const currencies = new LastGood<Map<string, number>>();
+const panels = new LastGood<Dated<Map<string, PanelQuote>>>(FRESH_MS, MAX_STALE_MS);
+const letras = new LastGood<Dated<LetraQuote[]>>(FRESH_MS, MAX_STALE_MS);
+const currencies = new LastGood<Dated<Map<string, number>>>(FRESH_MS, MAX_STALE_MS);
 
 /** https://data912.com: datos gratuitos, con demora y sin garantía de disponibilidad. */
 export const getPanel = (panel: Data912Panel): Promise<Dated<Map<string, PanelQuote>> | null> =>

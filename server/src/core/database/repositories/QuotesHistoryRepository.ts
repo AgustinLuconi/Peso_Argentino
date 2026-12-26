@@ -1,5 +1,5 @@
 import { DatabaseConnection } from '../DatabaseConnection';
-import { DolarQuote } from '../../../modules/dolar/domain/DolarQuote';
+import type { DollarQuoteDto } from '../../../modules/dolar/DolarService';
 
 export interface QuoteHistoryPoint {
   readonly id: number;
@@ -16,7 +16,7 @@ export class QuotesHistoryRepository {
   /**
    * Guarda un lote de cotizaciones actuales en el histórico persistente de Neon
    */
-  static async saveSnapshot(quotes: readonly DolarQuote[]): Promise<void> {
+  static async saveSnapshot(quotes: readonly DollarQuoteDto[]): Promise<void> {
     if (!DatabaseConnection.isConfigured() || quotes.length === 0) {
       return;
     }

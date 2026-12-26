@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { DolarService } from './modules/dolar/DolarService';
+import { getBreachHistory } from './modules/dolar/dollarHistory';
 import { MacroService } from './modules/macro/MacroService';
 import { RatesService } from './modules/rates/RatesService';
 import { MarketsService } from './modules/markets/MarketsService';
@@ -76,29 +77,7 @@ v1Router.get('/dashboard/metrics', async (_req: Request, res: Response) => {
       MacroService.getOverview(),
     ]);
 
-    const oficial = quotes.find((q) => q.type === 'oficial');
-    const ccl = quotes.find((q) => q.type === 'ccl');
-    let dynamicBreach = 14.08;
-    if (oficial && ccl && oficial.sellPrice > 0) {
-      dynamicBreach = Number((((ccl.sellPrice - oficial.sellPrice) / oficial.sellPrice) * 100).toFixed(2));
-    }
-
-    res.json({
-      success: true,
-      data: {
-        quotes,
-        riesgoPais: macro.riesgoPais,
-        inflation: macro.inflation,
-        contracts: macro.contracts,
-        monetary: macro.monetary,
-        dynamicBreachPercent: dynamicBreach,
-        lastUpdated: new Date().toLocaleTimeString('es-AR', {
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-        }),
-      },
-    });
+    res.json({ success: true, data: { quotes, macro } });
   } catch (error: unknown) {
     res.status(500).json({ success: false, error: getErrorMessage(error) });
   }
@@ -108,6 +87,19 @@ v1Router.get('/dashboard/metrics', async (_req: Request, res: Response) => {
 v1Router.get('/dolar/quotes', async (_req: Request, res: Response) => {
   try {
     const data = await DolarService.getQuotes();
+    res.json({ success: true, count: data.length, data });
+  } catch (error: unknown) {
+    res.status(500).json({ success: false, error: getErrorMessage(error) });
+  }
+});
+
+v1Router.get('/dolar/breach-history', async (_req: Request, res: Response) => {
+  try {
+    const data = await getBreachHistory();
+    if (!data) {
+      res.status(503).json({ success: false, error: 'ArgentinaDatos no respondió' });
+      return;
+    }
     res.json({ success: true, count: data.length, data });
   } catch (error: unknown) {
     res.status(500).json({ success: false, error: getErrorMessage(error) });
@@ -147,7 +139,16 @@ v1Router.get('/macro/series', async (_req: Request, res: Response) => {
 
 v1Router.get('/macro/series/:code', async (req: Request, res: Response) => {
   try {
-    const code = req.params.code;
+    const code = String(req.params.code);
+    if (MacroService.hasMonthlySeries(code)) {
+      const data = await MacroService.getMonthlySeries(code);
+      if (!data) {
+        res.status(503).json({ success: false, error: 'El BCRA no respondió' });
+        return;
+      }
+      res.json({ success: true, count: data.length, seriesCode: code, data });
+      return;
+    }
     const limit = Number(req.query.limit) || 120;
     const series = await MacroSeriesRepository.getSeries(code, limit);
     res.json({ success: true, count: series.length, seriesCode: code, data: series });

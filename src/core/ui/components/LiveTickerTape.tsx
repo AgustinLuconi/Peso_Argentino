@@ -16,7 +16,7 @@ const toItems = (data: DashboardMetricsDto): TickerItem[] => [
     id: q.type,
     name: q.name.split('(')[0].trim(),
     price: q.sellPrice.format(),
-    change: q.variation24h.value,
+    change: q.variation24h?.value,
   })),
   ...data.kpis.map((k) => ({
     id: k.id,

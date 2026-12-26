@@ -1,23 +1,37 @@
 import React, { useEffect, useState } from 'react';
+import { useApp } from '@app/providers/AppContext';
 import { Loader } from '@core/ui/components/Loader';
+import { LoadError } from '@core/ui/components/LoadError';
 import { BcraBalanceCard } from './BcraBalanceCard';
 import { InterestRatesTable } from './InterestRatesTable';
 import { MacroSeriesComparator } from './MacroSeriesComparator';
 import { TradeBalanceCard } from './TradeBalanceCard';
 import { CarryTradeSimulator } from './CarryTradeSimulator';
-import { GetInstitutionalStatsUseCase } from '../application/GetInstitutionalStatsUseCase';
 import { BackendInstitutionalStatsRepository } from '../infrastructure/BackendInstitutionalStatsRepository';
 import { InstitutionalStatsDto } from '../application/InstitutionalStatsRepositoryPort';
 import { PageHeader } from '@core/ui/components/PageHeader';
+
+const repository = new BackendInstitutionalStatsRepository();
+
+/** Cifras cargadas a mano: el INDEC no ofrece una API para este dato. No se actualizan solas. */
+const TRADE_SUMMARY = {
+  exportsUsd: 68_200_000_000,
+  importsUsd: 53_700_000_000,
+  surplusUsd: 14_500_000_000,
+  period: 'Acumulado anual',
+};
 
 export const InstitutionalStatsView: React.FC<{
   activeSubItem?: string | null;
 }> = ({ activeSubItem }) => {
   const [data, setData] = useState<InstitutionalStatsDto | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [hasFailed, setHasFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const { referenceUsdRate } = useApp();
+  const isReady = data !== null;
 
   useEffect(() => {
-    if (activeSubItem) {
+    if (isReady && activeSubItem) {
       if (activeSubItem === 'balance') {
         document.getElementById('balance-section')?.scrollIntoView({ behavior: 'smooth' });
       } else if (activeSubItem === 'series') {
@@ -28,35 +42,32 @@ export const InstitutionalStatsView: React.FC<{
         document.getElementById('rates-section')?.scrollIntoView({ behavior: 'smooth' });
       }
     }
-  }, [activeSubItem]);
-
-  const repo = new BackendInstitutionalStatsRepository();
-  const useCase = new GetInstitutionalStatsUseCase(repo);
-
-  const fetchStats = async () => {
-    if (!data) {
-      setLoading(true);
-    }
-
-    try {
-      const result = await useCase.execute();
-      if (result) {
-        setData(result);
-      }
-    } catch (err) {
-      console.error('[InstitutionalStatsView] Error fetching institutional stats:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  }, [activeSubItem, isReady]);
 
   useEffect(() => {
-    fetchStats();
-  }, []);
+    let alive = true;
+    setHasFailed(false);
+    repository
+      .getInstitutionalStats()
+      .then((result) => alive && setData(result))
+      .catch((error) => {
+        console.warn('[InstitutionalStatsView]', error);
+        if (alive) setHasFailed(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [attempt]);
 
-  if (loading || !data) {
-    return (
-      <Loader label="Cargando estadísticas oficiales del BCRA, INDEC, argly y ArgentinaDatos" />
+  if (!data) {
+    return hasFailed ? (
+      <LoadError
+        title="No pudimos traer los datos del Banco Central"
+        detail="El servidor no respondió. Si estuvo un rato sin uso, puede tardar un minuto en despertarse."
+        onRetry={() => setAttempt((n) => n + 1)}
+      />
+    ) : (
+      <Loader label="Buscando los datos del Banco Central" />
     );
   }
 
@@ -70,7 +81,7 @@ export const InstitutionalStatsView: React.FC<{
 
       {/* BCRA Balance Consolidated Sheet */}
       <div id="balance-section">
-        <BcraBalanceCard balance={data.balanceSheet} />
+        <BcraBalanceCard macro={data.macro} />
       </div>
 
       {/* Macro Comparative Historical Series */}
@@ -80,16 +91,16 @@ export const InstitutionalStatsView: React.FC<{
 
       {/* Real Rate vs Inflation Simulator */}
       <div id="carry-section">
-        <CarryTradeSimulator />
+        {referenceUsdRate > 0 && <CarryTradeSimulator />}
       </div>
 
       {/* Interest Rates y Trade Balance Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div id="rates-section" className="lg:col-span-2 min-w-0">
-          <InterestRatesTable rates={data.rates} />
+          <InterestRatesTable />
         </div>
         <div className="lg:col-span-1">
-          <TradeBalanceCard tradeSummary={data.tradeBalanceSummary} />
+          <TradeBalanceCard tradeSummary={TRADE_SUMMARY} />
         </div>
       </div>
     </div>

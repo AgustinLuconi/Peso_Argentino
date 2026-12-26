@@ -1,17 +1,9 @@
 import { buildSchedule } from '../markets/bondMath';
-import { getPanel, PanelQuote } from '../markets/marketSources';
 import { MarketAssetDto, MarketsOverviewResponse, MarketsService } from '../markets/MarketsService';
-import {
-  BcraKey,
-  DollarHouse,
-  DollarQuote,
-  getBcra,
-  getCountryRisk,
-  getDollars,
-  getNextInflationDate,
-  localDay,
-  SeriesPoint,
-} from './closingSources';
+import { DolarService, DollarQuoteDto } from '../dolar/DolarService';
+import { localDay } from '../dolar/dollarHistory';
+import { SeriesPoint } from '../macro/bcraSeries';
+import { MacroOverviewDto, MacroService } from '../macro/MacroService';
 
 export interface ReportRow {
   readonly label: string;
@@ -41,12 +33,9 @@ export interface ClosingReport {
 
 export interface ClosingData {
   readonly now: Date;
-  readonly dollars: ReadonlyMap<DollarHouse, DollarQuote>;
-  readonly bonds: ReadonlyMap<string, PanelQuote>;
+  readonly dollars: readonly Pick<DollarQuoteDto, 'type' | 'buyPrice' | 'sellPrice' | 'variation24h' | 'isImplied'>[];
   readonly markets: Pick<MarketsOverviewResponse, 'indices' | 'assets'>;
-  readonly bcra: Partial<Record<BcraKey, SeriesPoint>>;
-  readonly countryRisk: SeriesPoint | null;
-  readonly nextInflation: string | null;
+  readonly macro: MacroOverviewDto;
 }
 
 export const formatNumber = (value: number, decimals = 2): string =>
@@ -60,26 +49,14 @@ const isoDay = (local: string) => local.split('/').reverse().join('-');
 const moved = (change: number) =>
   Math.abs(change) < 0.005 ? 'no se movió' : `${change > 0 ? 'subió' : 'bajó'} ${percent(Math.abs(change))}`;
 
-const DOLLAR_NAMES: readonly (readonly [DollarHouse, string])[] = [
+const DOLLAR_NAMES: readonly (readonly [type: string, label: string])[] = [
   ['oficial', 'Oficial (Banco Nación)'],
   ['mayorista', 'Mayorista'],
-  ['bolsa', 'MEP'],
-  ['contadoconliqui', 'Contado con liquidación'],
+  ['mep', 'MEP'],
+  ['ccl', 'Contado con liquidación'],
   ['blue', 'Blue'],
   ['cripto', 'Cripto'],
 ];
-
-/** Dólar que surge de comprar el AL30 en pesos y venderlo en dólares. Reemplaza una cotización poco confiable. */
-const impliedDollar = (bonds: ClosingData['bonds'], suffix: 'D' | 'C') => {
-  const local = bonds.get('AL30');
-  const foreign = bonds.get(`AL30${suffix}`);
-  if (!local || !foreign) return null;
-  const change =
-    local.change !== null && foreign.change !== null
-      ? ((1 + local.change / 100) / (1 + foreign.change / 100) - 1) * 100
-      : null;
-  return { sell: local.price / foreign.price, change };
-};
 
 const priceRow = (asset: MarketAssetDto): ReportRow | null =>
   asset.price === null
@@ -101,20 +78,24 @@ const present = <T>(items: readonly (T | null | undefined)[]): T[] => items.filt
 
 /** Arma el informe solo con lo que respondió. Lo que falta se omite: nunca se completa con un valor fijo. */
 export const buildClosingReport = (data: ClosingData): ClosingReport => {
-  const { now, bonds, markets, bcra, countryRisk } = data;
+  const { now, dollars: quotes, markets, macro } = data;
+  const { countryRisk, reserves } = macro;
   const day = localDay(now);
   const find = (ticker: string) => markets.assets.find((a) => a.ticker === ticker);
   const index = (name: string) => markets.indices.find((i) => i.name === name);
 
-  const quotes = new Map<DollarHouse, { buy: number | null; sell: number; change: number | null; note?: string }>(data.dollars);
-  for (const [house, suffix] of [['bolsa', 'D'], ['contadoconliqui', 'C']] as const) {
-    const implied = quotes.has(house) ? null : impliedDollar(bonds, suffix);
-    if (implied) quotes.set(house, { ...implied, buy: null, note: 'Calculado con el AL30' });
-  }
-  const dollarRows = DOLLAR_NAMES.flatMap(([house, label]): ReportRow[] => {
-    const q = quotes.get(house);
+  const quote = (type: string) => quotes.find((q) => q.type === type);
+  const dollarRows = DOLLAR_NAMES.flatMap(([type, label]): ReportRow[] => {
+    const q = quote(type);
     return q
-      ? [{ label, note: q.note, cells: [q.buy === null ? '' : pesos(q.buy), pesos(q.sell)], change: q.change }]
+      ? [
+          {
+            label,
+            note: q.isImplied ? 'Calculado con el AL30' : undefined,
+            cells: [q.isImplied ? '' : pesos(q.buyPrice), pesos(q.sellPrice)],
+            change: q.variation24h,
+          },
+        ]
       : [];
   });
 
@@ -154,12 +135,12 @@ export const buildClosingReport = (data: ClosingData): ClosingReport => {
       ? { label, cells: [format(point.value), point.previous === null ? '' : format(point.previous), shortDay(point.date)] }
       : null;
   const macroRows = present([
-    official('Reservas del BCRA, en millones', bcra.reserves, (v) => dollars(v, 0)),
+    official('Reservas del BCRA, en millones', reserves, (v) => dollars(v, 0)),
     official('Riesgo país, en puntos', countryRisk, (v) => formatNumber(v, 0)),
-    official('Inflación mensual', bcra.monthlyInflation, (v) => percent(v, 1)),
-    official('Inflación en 12 meses', bcra.yearlyInflation, (v) => percent(v, 1)),
-    official('Plazo fijo a 30 días, tasa anual', bcra.deposits30, percent),
-    official('Tasa TAMAR, anual', bcra.tamar, percent),
+    official('Inflación mensual', macro.monthlyInflation, (v) => percent(v, 1)),
+    official('Inflación en 12 meses', macro.yearlyInflation, (v) => percent(v, 1)),
+    official('Plazo fijo a 30 días, tasa anual', macro.rates.deposits30, percent),
+    official('Tasa TAMAR, anual', macro.rates.tamar, percent),
   ]);
 
   const worldRows = [
@@ -179,14 +160,13 @@ export const buildClosingReport = (data: ClosingData): ClosingReport => {
     { title: 'Mundo', columns: ['Último', 'Día'], rows: worldRows, source: 'Yahoo Finance' },
   ].filter((s) => s.rows.length > 0);
 
-  const wholesale = quotes.get('mayorista');
-  const ccl = quotes.get('contadoconliqui');
-  const mep = quotes.get('bolsa');
+  const wholesale = quote('mayorista');
+  const ccl = quote('ccl');
+  const mep = quote('mep');
   const al30 = find('AL30D');
-  const reserves = bcra.reserves;
   const summary = present([
     wholesale && ccl
-      ? `El mayorista quedó en ${pesos(wholesale.sell)} y el contado con liquidación en ${pesos(ccl.sell)}: la brecha es de ${percent((ccl.sell / wholesale.sell - 1) * 100, 1)}.`
+      ? `El mayorista quedó en ${pesos(wholesale.sellPrice)} y el contado con liquidación en ${pesos(ccl.sellPrice)}: la brecha es de ${percent((ccl.sellPrice / wholesale.sellPrice - 1) * 100, 1)}.`
       : null,
     merval?.variation24h != null ? `El Merval en pesos ${moved(merval.variation24h)}.` : null,
     best[0] && worst.length > 0
@@ -209,11 +189,11 @@ export const buildClosingReport = (data: ClosingData): ClosingReport => {
   const agenda = present([
     nextLetra ? { day: nextLetra.day, event: `Vence la ${nextLetra.ticker}` } : null,
     nextPayment ? { day: nextPayment.date, event: 'Pagan intereses y capital el AL30 y el GD30' } : null,
-    data.nextInflation && data.nextInflation > day ? { day: data.nextInflation, event: 'El INDEC publica la inflación' } : null,
+    macro.nextInflationDate && macro.nextInflationDate > day ? { day: macro.nextInflationDate, event: 'El INDEC publica la inflación' } : null,
   ]).sort((a, b) => a.day.localeCompare(b.day));
 
   const headline = present([
-    mep ? `dólar MEP a ${pesos(mep.sell, 0)}` : null,
+    mep ? `dólar MEP a ${pesos(mep.sellPrice, 0)}` : null,
     countryRisk ? `riesgo país en ${formatNumber(countryRisk.value, 0)}` : null,
   ]).join(' y ');
 
@@ -229,23 +209,15 @@ export const buildClosingReport = (data: ClosingData): ClosingReport => {
 
 /** `null` si no alcanza la información para un informe útil. */
 export const loadClosingReport = async (now: Date = new Date()): Promise<ClosingReport | null> => {
-  const [dollarQuotes, panel, markets, bcra, countryRisk, nextInflation] = await Promise.all([
-    getDollars(),
-    getPanel('arg_bonds'),
+  const [dollarQuotes, markets, macro] = await Promise.all([
+    DolarService.getQuotes().catch((error: unknown) => {
+      console.warn('[closingReport] dólar:', error instanceof Error ? error.message : error);
+      return [];
+    }),
     MarketsService.getMarketOverview(),
-    getBcra(),
-    getCountryRisk(),
-    getNextInflationDate(),
+    MacroService.getOverview(),
   ]);
-  const report = buildClosingReport({
-    now,
-    dollars: dollarQuotes,
-    bonds: panel?.data ?? new Map(),
-    markets,
-    bcra,
-    countryRisk,
-    nextInflation,
-  });
+  const report = buildClosingReport({ now, dollars: dollarQuotes, markets, macro });
   const titles = report.sections.map((s) => s.title);
   return titles.includes('Dólar') && (titles.includes('Bonos en dólares') || titles.includes('Acciones')) ? report : null;
 };

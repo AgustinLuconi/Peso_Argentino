@@ -47,7 +47,7 @@ export const DollarLadder: React.FC<{ quotes: MarketQuote[] }> = ({ quotes }) =>
         </span>
         <span className="text-right">Venta</span>
         <span className="text-right">vs. oficial</span>
-        <span className="text-right">24 h</span>
+        <span className="text-right">Día</span>
         <span />
       </div>
 
@@ -111,6 +111,7 @@ export const DollarLadder: React.FC<{ quotes: MarketQuote[] }> = ({ quotes }) =>
                   </span>
                   <span className="num lg:hidden mt-0.5 flex justify-end gap-2 text-xs text-muted">
                     {!isOfficial && `${gap > 0 ? '+' : '−'}${Math.abs(gap).toFixed(1).replace('.', ',')}% vs. oficial`}
+                    {quote.variation24h && <TrendIndicator value={quote.variation24h.value} size="sm" />}
                   </span>
                 </span>
 
@@ -118,7 +119,11 @@ export const DollarLadder: React.FC<{ quotes: MarketQuote[] }> = ({ quotes }) =>
                   {isOfficial ? '' : `${gap > 0 ? '+' : '−'}${Math.abs(gap).toFixed(1).replace('.', ',')}%`}
                 </span>
                 <span className="hidden lg:block text-right">
-                  <TrendIndicator value={quote.variation24h.value} />
+                  {quote.variation24h ? (
+                    <TrendIndicator value={quote.variation24h.value} />
+                  ) : (
+                    <span className="text-xs text-faint">Sin datos</span>
+                  )}
                 </span>
                 <ChevronDown
                   size={16}
