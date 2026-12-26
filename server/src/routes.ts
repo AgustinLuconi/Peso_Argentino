@@ -343,9 +343,13 @@ v1Router.get('/newsletter/stats', async (_req: Request, res: Response) => {
   }
 });
 
-v1Router.get('/newsletter/sample-preview', (_req: Request, res: Response) => {
+v1Router.get('/newsletter/sample-preview', async (_req: Request, res: Response) => {
   try {
-    const preview = NewsletterService.getSamplePreview();
+    const preview = await NewsletterService.getPreview();
+    if (!preview) {
+      res.status(503).json({ success: false, error: 'No hay datos suficientes para armar el informe' });
+      return;
+    }
     res.json({ success: true, data: preview });
   } catch (error: unknown) {
     res.status(500).json({ success: false, error: getErrorMessage(error) });
@@ -362,15 +366,19 @@ v1Router.post('/newsletter/dispatch', requireAdminKey, async (req: Request, res:
   }
 });
 
-v1Router.get('/newsletter/download-html', (_req: Request, res: Response) => {
+v1Router.get('/newsletter/download-html', async (_req: Request, res: Response) => {
   try {
-    const html = EmailDispatcherService.generateCorporateHtmlEmail();
+    const preview = await NewsletterService.getPreview();
+    if (!preview) {
+      res.status(503).json({ success: false, error: 'No hay datos suficientes para armar el informe' });
+      return;
+    }
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader(
       'Content-Disposition',
-      'attachment; filename="briefing-financiero-peso-argentino.html"'
+      'attachment; filename="cierre-peso-argentino.html"'
     );
-    res.send(html);
+    res.send(preview.html);
   } catch (error: unknown) {
     res.status(500).json({ success: false, error: getErrorMessage(error) });
   }

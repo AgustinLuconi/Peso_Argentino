@@ -17,6 +17,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check:mercado": "tsx server/scripts/checkMarketSources.ts",
+    "check:correo": "tsx server/scripts/checkNewsletter.ts",
     "sync:macro": "tsx server/src/core/sync/SyncMacroData.ts",
     "db:migrate": "tsx server/src/core/database/DatabaseMigrations.ts",
     "db:seed": "tsx server/src/core/database/PopulateHistoricalData.ts"

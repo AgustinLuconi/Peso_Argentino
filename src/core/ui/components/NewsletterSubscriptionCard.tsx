@@ -192,11 +192,7 @@ export const NewsletterSubscriptionCard: React.FC = () => {
         </form>
       )}
 
-      <NewsletterPreviewModal
-        isOpen={isPreviewOpen}
-        onClose={() => setIsPreviewOpen(false)}
-        onSubscribeClick={() => document.getElementById('newsletter-email')?.focus()}
-      />
+      <NewsletterPreviewModal isOpen={isPreviewOpen} onClose={() => setIsPreviewOpen(false)} />
     </section>
   );
 };

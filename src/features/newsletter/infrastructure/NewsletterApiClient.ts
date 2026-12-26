@@ -2,7 +2,7 @@ import { API_CONFIG } from '@core/config/api.config';
 import {
   SubscribeRequest,
   SubscribeResponse,
-  NewsletterPreviewData,
+  NewsletterPreview,
 } from '../domain/NewsletterTypes';
 
 export class NewsletterApiClient {
@@ -36,66 +36,16 @@ export class NewsletterApiClient {
     }
   }
 
-  /**
-   * Obtiene estadísticas de suscriptores
-   */
-  static async getStats(): Promise<{ activeSubscribers: number }> {
+  /** El correo de hoy. `null` si el servidor no tiene datos reales para armarlo. */
+  static async getPreview(): Promise<NewsletterPreview | null> {
     try {
-      const res = await fetch(`${this.BASE_URL}/stats`);
-      if (res.ok) {
-        const json = await res.json();
-        return {
-          activeSubscribers: json.data?.activeSubscribers || 1420,
-        };
-      }
+      const res = await fetch(`${this.BASE_URL}/sample-preview`, { signal: AbortSignal.timeout(90_000) });
+      if (!res.ok) return null;
+      const { data }: { data?: NewsletterPreview } = await res.json();
+      // La versión anterior del servidor devolvía cifras fijas: no se aceptan
+      return data?.version === 2 ? data : null;
     } catch {
-      // Ignored fallback
-    }
-    return { activeSubscribers: 1420 };
-  }
-
-  /**
-   * Obtiene la vista previa interactiva del newsletter de muestra
-   */
-  static async getSamplePreview(): Promise<NewsletterPreviewData | null> {
-    try {
-      const res = await fetch(`${this.BASE_URL}/sample-preview`);
-      if (res.ok) {
-        const json = await res.json();
-        return json.data as NewsletterPreviewData;
-      }
-    } catch {
-      // Ignored fallback
-    }
-    return null;
-  }
-
-  /**
-   * Despacha el ejemplar por correo electrónico al destinatario indicado
-   */
-  static async dispatchEmail(email: string): Promise<{ success: boolean; message: string; status?: string }> {
-    try {
-      const res = await fetch(`${this.BASE_URL}/dispatch`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
-      });
-
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        return {
-          success: false,
-          message: err.message || 'Error al despachar el correo.',
-        };
-      }
-
-      return (await res.json()) as { success: boolean; message: string; status?: string };
-    } catch {
-      return {
-        success: false,
-        message: 'No se pudo contactar con el servidor de despacho.',
-      };
+      return null;
     }
   }
 }
-

@@ -36,5 +36,10 @@ jobs:
         continue-on-error: true
         run: npm run --silent check:mercado | tee -a $GITHUB_STEP_SUMMARY
 
+      - name: ✉️ Correo de cierre con datos en vivo
+        # Lo arma y lo muestra; no envía nada
+        continue-on-error: true
+        run: npm run --silent check:correo | tee -a $GITHUB_STEP_SUMMARY
+
       - name: ✅ Reportar estado exitoso
         run: echo "🎉 Build completado con 0 errores TypeScript y bundle de producción generado exitosamente." >> $GITHUB_STEP_SUMMARY
