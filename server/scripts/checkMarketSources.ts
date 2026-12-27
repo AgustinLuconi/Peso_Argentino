@@ -3,7 +3,6 @@
  * Uso: npm run check:mercado
  */
 import { usableRows } from '../src/modules/markets/historyMetrics';
-import { getData912History } from '../src/modules/markets/marketSources';
 import { HistoryService } from '../src/modules/markets/HistoryService';
 import { ASSET_CATALOG } from '../src/modules/markets/marketCatalog';
 import { MarketsService } from '../src/modules/markets/MarketsService';
@@ -45,11 +44,10 @@ const main = async () => {
   }
 
   // TEMPORAL
-  for (const k of ['bonds/AL30D', 'bonds/AL30', 'bonds/GD30D', 'bonds/AL30C', 'bonds/S31G7', 'bonds/T15E7']) {
-    try {
-      const r = await getData912History('bonds', k.split('/')[1]);
-      console.log('PRUEBA', k, r.length, JSON.stringify(r.slice(-2)));
-    } catch (e) { console.log('PRUEBA', k, String(e)); }
+  for (const t of ['MIRG', 'SPY (CEDEAR)']) {
+    const def = ASSET_CATALOG.find((d) => d.ticker === t);
+    const rows = def ? await HistoryService.load(def) : [];
+    rows.forEach((r, i) => { const p = rows[i - 1]; if (p && (r.close / p.close > 1.8 || p.close / r.close > 1.8)) console.log('PRUEBA', t, JSON.stringify([rows[i - 2], p, r, rows[i + 1]])); });
   }
   const breaks: string[] = [];
   for (const def of ASSET_CATALOG) {

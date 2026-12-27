@@ -249,6 +249,7 @@ export const ASSET_CATALOG: readonly AssetDefinition[] = [
       category: 'bonos-usd',
       currency: 'USD',
       data912: { panel: 'arg_bonds', symbol: `${b.ticker}D` },
+      history: { kind: 'bonds', symbol: `${b.ticker}D` },
       maturity: b.year === 2038 ? '2038-01-09' : `${b.year}-07-09`,
       law: b.law,
     })
@@ -260,6 +261,7 @@ export const ASSET_CATALOG: readonly AssetDefinition[] = [
       category: 'bonos-usd',
       currency: 'USD',
       data912: { panel: 'arg_bonds', symbol },
+      history: { kind: 'bonds', symbol },
       maturity: '2027-10-31',
       law: 'ARGENTINA',
     })

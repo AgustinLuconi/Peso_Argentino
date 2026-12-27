@@ -104,6 +104,9 @@ export const AssetPriceChart: React.FC<{ asset: AssetAnalysis }> = ({ asset }) =
         />
       </div>
 
+      {asset.category.startsWith('bonos-') && asset.unit !== 'percent' && asset.maturityDate && (
+        <p className="mt-2 text-[13px] text-muted">No suma los intereses ni el capital que el bono fue pagando: cada pago baja su precio.</p>
+      )}
       {asset.currency === 'ARS' && asset.unit !== 'percent' && (
         <p className="mt-2 text-[13px] text-muted">
           {inDollars
