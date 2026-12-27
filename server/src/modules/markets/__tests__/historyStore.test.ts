@@ -51,6 +51,29 @@ describe('Historiales guardados', () => {
     expect(s.save).toHaveBeenCalledWith('stocks/YPFD', raw);
   });
 
+  it('recuerda que la fuente no tiene un historial y no lo vuelve a pedir al despertar', async () => {
+    const s = await wakeUp();
+    s.getAll.mockResolvedValue([]);
+    s.download.mockResolvedValue([]);
+    await s.HistoryService.load(find('GGAL'));
+    expect(s.save).toHaveBeenCalledWith('stocks/GGAL', []);
+
+    const next = await wakeUp();
+    next.getAll.mockResolvedValue([{ key: 'stocks/GGAL', rows: [], fetchedAt: Date.now() - HOUR }]);
+    await next.HistoryService.restore();
+    expect(next.HistoryService.pending([find('GGAL')])).toBe(0);
+    await next.HistoryService.load(find('GGAL'));
+    expect(next.download).not.toHaveBeenCalled();
+  });
+
+  it('una respuesta vacía no borra un historial guardado', async () => {
+    const s = await wakeUp();
+    s.getAll.mockResolvedValue([{ key: 'stocks/GGAL', rows: [row('2026-12-23', 5600)], fetchedAt: Date.now() - 20 * HOUR }]);
+    s.download.mockResolvedValue([]);
+    expect(await s.HistoryService.load(find('GGAL'))).toHaveLength(1);
+    expect(s.save).not.toHaveBeenCalled();
+  });
+
   it('si la base falla, descarga como siempre', async () => {
     const s = await wakeUp();
     s.getAll.mockRejectedValue(new Error('sin base'));

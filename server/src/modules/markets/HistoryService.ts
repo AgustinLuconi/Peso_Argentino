@@ -29,7 +29,7 @@ export class HistoryService {
       .then((saved) => {
         for (const { key, rows, fetchedAt } of saved) {
           // Lo descargado mientras la base respondía es más nuevo
-          if (rows.length > 0 && !this.store.has(key)) this.store.set(key, { rows: adjustSplits(key, rows), expiresAt: fetchedAt + TTL_MS });
+          if (!this.store.has(key)) this.store.set(key, { rows: adjustSplits(key, rows), expiresAt: fetchedAt + TTL_MS });
         }
       })
       .catch((error: unknown) => {
@@ -55,10 +55,16 @@ export class HistoryService {
     if (cached && cached.expiresAt > Date.now()) return cached.rows;
     try {
       const raw = (await getData912History(asset.history.kind, asset.history.symbol)).slice(-KEEP_ROWS);
-      // Se guarda sin ajustar: si después se carga un split, vale también para lo guardado
-      if (raw.length > 0) void PriceHistoryRepository.save(key, raw).catch(() => undefined);
+      // Una respuesta vacía no borra lo que ya había
+      if (raw.length === 0 && cached && cached.rows.length > 0) {
+        this.store.set(key, { rows: cached.rows, expiresAt: Date.now() + RETRY_MS });
+        return cached.rows;
+      }
+      // Se guarda sin ajustar: si después se carga un split, vale también para lo guardado.
+      // También se guarda que la fuente no lo tiene, para no volver a pedirlo en cada arranque
+      void PriceHistoryRepository.save(key, raw).catch(() => undefined);
       const rows = adjustSplits(key, raw);
-      this.store.set(key, { rows, expiresAt: Date.now() + (rows.length > 0 ? TTL_MS : RETRY_MS) });
+      this.store.set(key, { rows, expiresAt: Date.now() + TTL_MS });
       return rows;
     } catch (error) {
       console.warn(`[HistoryService] ${key}:`, error instanceof Error ? error.message : error);
