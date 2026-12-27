@@ -147,7 +147,7 @@ export const App: React.FC = () => {
         )}
 
         {activeFeature === 'news-intelligence' && (
-          <NewsIntelligenceView activeSubItem={activeSubItem} />
+          <NewsIntelligenceView />
         )}
 
         {activeFeature === 'financial-tools' && (

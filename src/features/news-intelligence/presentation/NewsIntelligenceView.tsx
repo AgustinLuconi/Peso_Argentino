@@ -1,149 +1,109 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { clsx } from 'clsx';
+import { Button } from '@core/ui/components/Button';
+import { LoadError } from '@core/ui/components/LoadError';
 import { Loader } from '@core/ui/components/Loader';
-import { NewsCard } from './NewsCard';
-import { ExecutiveBriefCard } from './ExecutiveBriefCard';
-import { GetImpactNewsUseCase } from '../application/GetImpactNewsUseCase';
-import { BackendNewsRepository } from '../infrastructure/BackendNewsRepository';
-import { NewsIntelligenceDto } from '../application/NewsRepositoryPort';
 import { PageHeader } from '@core/ui/components/PageHeader';
+import { groupByDay, NewsFeed, timeOf, TopicId, TOPICS } from '../domain/Headline';
+import { getNews } from '../infrastructure/NewsRepository';
+import { HeadlineRow } from './HeadlineRow';
 
-export const NewsIntelligenceView: React.FC<{
-  activeSubItem?: string | null;
-}> = ({ activeSubItem }) => {
-  const [data, setData] = useState<NewsIntelligenceDto | null>(null);
-  const [filterRegion, setFilterRegion] = useState<string>('all');
-  const [filterImpact, setFilterImpact] = useState<string>('all');
-  const [loading, setLoading] = useState(true);
+const PAGE = 20;
 
-  useEffect(() => {
-    if (activeSubItem) {
-      if (activeSubItem === 'brief') {
-        document.getElementById('news-brief-section')?.scrollIntoView({ behavior: 'smooth' });
-      } else if (activeSubItem === 'critical') {
-        setFilterImpact('critico');
-        document.getElementById('news-critical-section')?.scrollIntoView({ behavior: 'smooth' });
-      }
-    }
-  }, [activeSubItem]);
+/** "Ámbito, Infobae y La Nación", o "Ámbito e Infobae". */
+const joinNames = (names: readonly string[]): string => {
+  const last = names[names.length - 1];
+  if (names.length < 2) return last ?? '';
+  return `${names.slice(0, -1).join(', ')} ${/^i/i.test(last) ? 'e' : 'y'} ${last}`;
+};
 
-  const repo = new BackendNewsRepository();
-  const useCase = new GetImpactNewsUseCase(repo);
+export const NewsIntelligenceView: React.FC = () => {
+  const [feed, setFeed] = useState<NewsFeed | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [topic, setTopic] = useState<TopicId | null>(null);
+  const [visible, setVisible] = useState(PAGE);
 
-  const fetchNews = async () => {
-    if (!data) {
-      setLoading(true);
-    }
-
-    try {
-      const result = await useCase.execute();
-      if (result) {
-        setData(result);
-      }
-    } catch (err) {
-      console.error('[NewsIntelligenceView] Error fetching news data:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchNews();
+  const load = useCallback(() => {
+    setFailed(false);
+    getNews().then(setFeed, () => setFailed(true));
   }, []);
+  useEffect(load, [load]);
 
-  if (loading || !data) {
+  const topics = useMemo(() => {
+    const headlines = feed?.headlines ?? [];
+    return [
+      { id: null, label: 'Todos', count: headlines.length },
+      ...TOPICS.map((t) => ({ ...t, count: headlines.filter((h) => h.topics.includes(t.id)).length })),
+    ].filter((t) => t.count > 0);
+  }, [feed]);
+
+  if (failed) {
     return (
-      <Loader label="Sintetizando edición diaria de noticias locales y globales" />
+      <LoadError
+        title="No pudimos traer las noticias"
+        detail="Ninguno de los medios respondió. Probá de nuevo en unos minutos."
+        onRetry={load}
+      />
     );
   }
+  if (!feed) return <Loader label="Buscando los últimos titulares" />;
 
-  const allNewsCombined = data.breakingNews ? [data.breakingNews, ...data.newsList] : data.newsList;
-
-  const filteredNews = allNewsCombined.filter((item) => {
-    const matchesImpact = filterImpact === 'all' || item.impactLevel === filterImpact;
-    let matchesRegion = true;
-    if (filterRegion === 'nacional') {
-      matchesRegion = item.scope === 'nacional';
-    } else if (filterRegion === 'usa') {
-      matchesRegion = item.region?.includes('Estados Unidos') || item.source.includes('Fed') || item.source.includes('WSJ');
-    } else if (filterRegion === 'global') {
-      matchesRegion = item.scope === 'internacional' && !item.region?.includes('Estados Unidos');
-    }
-    return matchesImpact && matchesRegion;
-  });
-
-  const countNacionales = allNewsCombined.filter((n) => n.scope === 'nacional').length;
-  const countUSA = allNewsCombined.filter((n) => n.region?.includes('Estados Unidos') || n.source.includes('Fed') || n.source.includes('WSJ')).length;
-  const countGlobal = allNewsCombined.filter((n) => n.scope === 'internacional' && !n.region?.includes('Estados Unidos')).length;
+  const filtered = topic ? feed.headlines.filter((h) => h.topics.includes(topic)) : feed.headlines;
+  const days = groupByDay(filtered.slice(0, visible));
 
   return (
     <div className="space-y-6 animate-page-enter">
-      {/* Header Banner */}
       <PageHeader
-        title="Noticias que mueven el mercado"
-        subtitle="Qué pasó hoy en la Argentina y en el mundo, y a qué activos afecta."
+        title="Noticias"
+        subtitle={`Lo último de economía en ${joinNames(feed.sources)}. Cada titular abre la nota en el medio que la publicó.`}
       />
 
-      {/* Executive AI Briefing */}
-      <div id="news-brief-section">
-        <ExecutiveBriefCard topAssets={data.topAffectedAssets} />
-      </div>
-
-      {/* News Feed with Scope e Impact Filters */}
-      <div id="news-critical-section" className="space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-card p-3.5 rounded-2xl border border-line">
-          {/* Scope Selector Tabs */}
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {[
-              { id: 'all', label: `Todas (${allNewsCombined.length})` },
-              { id: 'nacional', label: `Locales / BCRA (${countNacionales})` },
-              { id: 'usa', label: `Estados Unidos y Fed (${countUSA})` },
-              { id: 'global', label: `Global y Commodities (${countGlobal})` },
-            ].map((s) => (
-              <button
-                key={s.id}
-                onClick={() => setFilterRegion(s.id)}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition-all duration-200 ${
-                  filterRegion === s.id
-                    ? 'bg-brand text-on-brand font-semibold'
-                    : 'bg-sunken text-ink hover:bg-sunken border border-line'
-                }`}
-              >
-                {s.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Impact Filter Pills */}
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="label text-[11px] mr-1 text-muted">Impacto:</span>
-            {[
-              { id: 'all', label: 'Todos' },
-              { id: 'critico', label: 'Crítico' },
-              { id: 'alto', label: 'Alto' },
-              { id: 'moderado', label: 'Moderado' },
-            ].map((f) => (
-              <button
-                key={f.id}
-                onClick={() => setFilterImpact(f.id)}
-                className={`px-2.5 py-1 text-xs font-semibold rounded-full transition-all duration-200 ${
-                  filterImpact === f.id
-                    ? 'bg-brand text-on-brand'
-                    : 'bg-sunken text-ink hover:bg-sunken border border-line'
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* News Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {filteredNews.map((item) => (
-            <NewsCard key={item.id} news={item} />
+      <div className="lg:grid lg:grid-cols-[13rem_1fr] lg:gap-10">
+        <div
+          role="group"
+          aria-label="Filtrar por tema"
+          className="-mx-4 px-4 mb-5 flex gap-2 overflow-x-auto no-scrollbar lg:mx-0 lg:px-0 lg:mb-0 lg:flex-col lg:gap-0.5 lg:sticky lg:top-24 lg:self-start"
+        >
+          {topics.map((t) => (
+            <button
+              key={t.id ?? 'todos'}
+              type="button"
+              aria-pressed={t.id === topic}
+              onClick={() => {
+                setTopic(t.id);
+                setVisible(PAGE);
+              }}
+              className={clsx(
+                'flex shrink-0 items-center justify-between gap-2 h-9 px-3 rounded-lg border text-[13px] font-medium whitespace-nowrap lg:border-transparent',
+                t.id === topic ? 'bg-brand border-brand text-on-brand' : 'border-line text-muted hover:text-ink hover:bg-sunken'
+              )}
+            >
+              {t.label}
+              <span className="num">{t.count}</span>
+            </button>
           ))}
         </div>
 
+        <div className="min-w-0 space-y-8">
+          {days.map((day) => (
+            <section key={day.key} aria-label={day.name || day.date}>
+              <h2 className="pb-2 border-b-2 border-ink first-letter:uppercase">
+                {day.name || day.date}
+                {day.name && <span className="ml-2 text-sm font-normal text-muted">{day.date}</span>}
+              </h2>
+              <ul>
+                {day.headlines.map((h) => (
+                  <HeadlineRow key={h.link} headline={h} when={timeOf(h)} />
+                ))}
+              </ul>
+            </section>
+          ))}
+          {filtered.length > visible && (
+            <Button variant="outline" onClick={() => setVisible((n) => n + PAGE)}>
+              Ver más titulares
+            </Button>
+          )}
+        </div>
       </div>
     </div>
   );

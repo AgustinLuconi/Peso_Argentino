@@ -3,7 +3,19 @@ export interface RequestOptions extends RequestInit {
 }
 
 export class HttpClient {
-  static async get<T>(url: string, options: RequestOptions = {}): Promise<T> {
+  static get<T>(url: string, options: RequestOptions = {}): Promise<T> {
+    return this.request(url, options, async (response) => (await response.json()) as T);
+  }
+
+  static getText(url: string, options: RequestOptions = {}): Promise<string> {
+    return this.request(url, options, (response) => response.text());
+  }
+
+  private static async request<T>(
+    url: string,
+    options: RequestOptions,
+    read: (response: Response) => Promise<T>
+  ): Promise<T> {
     const { timeoutMs = 15000, ...fetchOptions } = options;
 
     const controller = new AbortController();
@@ -26,7 +38,7 @@ export class HttpClient {
         throw new Error(`HTTP ${response.status} from ${url}`);
       }
 
-      return (await response.json()) as T;
+      return await read(response);
     } catch (err: any) {
       clearTimeout(timer);
       if (err.name === 'AbortError') {
