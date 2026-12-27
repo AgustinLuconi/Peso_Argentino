@@ -148,18 +148,18 @@ export class NewsletterService {
 
     const record = await NewsletterRepository.subscribe(input);
 
+    if (!record) {
+      console.error('[NewsletterService] No se guardó la suscripción: revisá DATABASE_URL y la conexión con Neon.');
+      return {
+        success: false,
+        message: 'No pudimos guardar tu suscripción. Probá de nuevo más tarde.',
+      };
+    }
+
     return {
       success: true,
       message: '¡Suscripción confirmada! Recibirás el Briefing Financiero según tus preferencias.',
-      subscriber: record ?? {
-        id: 1,
-        email: rawEmail,
-        frequency,
-        includeBreakingAlerts,
-        topics: selectedTopics,
-        status: 'active',
-        createdAt: new Date().toISOString(),
-      },
+      subscriber: record,
     };
   }
 

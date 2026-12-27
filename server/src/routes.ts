@@ -395,17 +395,17 @@ v1Router.get('/newsletter/unsubscribe-direct', async (req: Request, res: Respons
     const token = String(req.query.token || '').trim();
     const isValidLink = verifyUnsubscribeToken(email, token);
 
-    if (isValidLink) {
-      await NewsletterService.unsubscribe(email);
-    }
+    const isDone = isValidLink && (await NewsletterService.unsubscribe(email)).success;
 
     const safeEmail = escapeHtml(email || 'registrada');
-    const title = isValidLink ? 'Desuscripción Confirmada' : 'Enlace de baja no válido';
-    const bodyText = isValidLink
+    const title = isDone ? 'Desuscripción Confirmada' : isValidLink ? 'No pudimos darte de baja' : 'Enlace de baja no válido';
+    const bodyText = isDone
       ? `Tu dirección <strong>${safeEmail}</strong> ha sido dada de baja exitosamente del Briefing Financiero diario. Ya no recibirás más correos periódicos.`
+      : isValidLink
+      ? 'Hubo un problema al guardar el cambio. Volvé a abrir el enlace en unos minutos.'
       : 'No pudimos procesar la baja porque el enlace está incompleto o no es válido. Usá el enlace que aparece al pie del correo.';
 
-    res.status(isValidLink ? 200 : 400);
+    res.status(isDone ? 200 : isValidLink ? 503 : 400);
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.send(`<!DOCTYPE html>
 <html lang="es">
@@ -420,7 +420,7 @@ v1Router.get('/newsletter/unsubscribe-direct', async (req: Request, res: Respons
       PESO ARGENTINO <span style="color: #fbbf24; font-weight: 300;">INTELLIGENCE</span>
     </div>
     <div style="width: 48px; height: 48px; background-color: rgba(34, 197, 94, 0.15); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 20px auto; color: #22c55e; font-size: 24px;">
-      ${isValidLink ? '✓' : '!'}
+      ${isDone ? '✓' : '!'}
     </div>
     <h1 style="font-size: 18px; font-weight: bold; margin-bottom: 12px; color: #ffffff;">
       ${title}
