@@ -1,6 +1,7 @@
 import { globalCache } from '../../core/cache/MemoryCache';
 import { YahooFinanceAdapter, YahooQuote } from '../../core/http/YahooFinanceAdapter';
 import { computeBondMetrics, SOVEREIGN_BONDS } from './bondMath';
+import { isStale, lastSessionOf, MERVAL, MERVAL_SYMBOL, MERVAL_USD, SESSION_SYMBOLS, withoutRepeats } from './merval';
 import { computeHistoryMetrics, HistoryMetrics, NO_HISTORY } from './historyMetrics';
 import { getDollarHistory } from '../dolar/dollarHistory';
 import { buildPriceHistory, PricePoint } from './priceHistory';
@@ -49,6 +50,8 @@ export interface MarketsOverviewResponse {
   readonly indices: readonly MarketIndexDto[];
   readonly assets: readonly MarketAssetDto[];
   readonly pendingHistory: number;
+  /** Día de la última rueda en Buenos Aires, AAAA-MM-DD. `null` si no se pudo saber. */
+  readonly lastSession: string | null;
   readonly lastUpdated: string;
 }
 
@@ -83,22 +86,29 @@ const fromYahoo = (def: AssetDefinition, quote: YahooQuote | undefined): (Price 
   };
 };
 
-export const buildIndices = (yahoo: ReadonlyMap<string, YahooQuote>): MarketIndexDto[] => {
-  const index = (name: string, symbol: string, currency: 'ARS' | null): MarketIndexDto => {
+export const buildIndices = (yahoo: ReadonlyMap<string, YahooQuote>, now: Date = new Date()): MarketIndexDto[] => {
+  /** Un índice que dejó de actualizarse no se muestra: parecería el valor de hoy. */
+  const fresh = (symbol: string) => {
     const q = yahoo.get(symbol);
+    const quote = q && symbol === MERVAL_SYMBOL ? withoutRepeats(q) : q;
+    return quote && !isStale(quote.asOf, now) ? quote : undefined;
+  };
+  const index = (name: string, symbol: string): MarketIndexDto => {
+    const q = fresh(symbol);
     return {
       name,
       value: q?.price ?? null,
-      currency,
+      // Los índices se miden en puntos
+      currency: null,
       variation24h: q?.previousClose ? percentChange(q.price, q.previousClose) : null,
       asOf: q?.asOf ?? null,
     };
   };
 
   // CCL implícito en Galicia: 10 acciones locales equivalen a 1 ADR
-  const merval = yahoo.get('^MERV');
-  const local = yahoo.get('GGAL.BA');
-  const adr = yahoo.get('GGAL');
+  const merval = fresh(MERVAL_SYMBOL);
+  const local = fresh('GGAL.BA');
+  const adr = fresh('GGAL');
   const inDollars =
     merval && local?.currency === 'ARS' && adr?.currency === 'USD' ? merval.price / ((local.price * 10) / adr.price) : null;
   const previous =
@@ -107,20 +117,20 @@ export const buildIndices = (yahoo: ReadonlyMap<string, YahooQuote>): MarketInde
       : null;
 
   return [
-    index('S&P Merval en pesos', '^MERV', 'ARS'),
+    index(MERVAL, MERVAL_SYMBOL),
     {
-      name: 'S&P Merval en dólar CCL',
+      name: MERVAL_USD,
       value: inDollars,
       currency: 'USD',
       variation24h: inDollars && previous ? percentChange(inDollars, previous) : null,
       asOf: merval?.asOf ?? null,
     },
-    index('S&P 500', '^GSPC', null),
-    index('Nasdaq 100', '^NDX', null),
+    index('S&P 500', '^GSPC'),
+    index('Nasdaq 100', '^NDX'),
   ];
 };
 
-const INDEX_SYMBOLS = ['^MERV', 'GGAL.BA', 'GGAL', '^GSPC', '^NDX'];
+const INDEX_SYMBOLS = [MERVAL_SYMBOL, ...SESSION_SYMBOLS, 'GGAL', '^GSPC', '^NDX'];
 
 const letraToAsset = (l: LetraQuote, asOf: string): MarketAssetDto => {
   const [year, month] = l.maturity.split('-').map(Number);
@@ -145,7 +155,7 @@ export class MarketsService {
   private static readonly TTL_MS = 60 * 1000;
 
   static getMarketOverview(): Promise<MarketsOverviewResponse> {
-    return globalCache.getOrSet('markets_overview_v3', () => this.buildOverview(), this.TTL_MS);
+    return globalCache.getOrSet('markets_overview_v4', () => this.buildOverview(), this.TTL_MS);
   }
 
   private static async buildOverview(): Promise<MarketsOverviewResponse> {
@@ -200,6 +210,7 @@ export class MarketsService {
           .sort((a, b) => a.maturity.localeCompare(b.maturity))
           .map((l) => letraToAsset(l, letras?.asOf ?? new Date().toISOString())),
       ],
+      lastSession: lastSessionOf(SESSION_SYMBOLS.map((s) => yahoo.get(s)), new Date()),
       pendingHistory: HistoryService.pending(ASSET_CATALOG),
       lastUpdated: new Date().toISOString(),
     };

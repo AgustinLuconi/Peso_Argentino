@@ -1,5 +1,6 @@
 import { buildSchedule } from '../markets/bondMath';
 import { MarketAssetDto, MarketsOverviewResponse, MarketsService } from '../markets/MarketsService';
+import { MERVAL, MERVAL_USD } from '../markets/merval';
 import { DolarService, DollarQuoteDto } from '../dolar/DolarService';
 import { localDay } from '../dolar/dollarHistory';
 import { buildEdition, Edition } from './editions';
@@ -44,6 +45,8 @@ export interface ClosingReport {
   readonly agenda: readonly { readonly day: string; readonly event: string; readonly topic: TopicId }[];
   /** `false` si la bolsa no operó ese día. `null` si no se pudo saber. */
   readonly marketOpened: boolean | null;
+  /** AAAA-MM-DD. `null` si no se pudo saber. */
+  readonly lastSession: string | null;
 }
 
 export interface ClosingData {
@@ -51,7 +54,7 @@ export interface ClosingData {
   /** Valores al inicio de la semana o del mes. `null` en la edición diaria. */
   readonly base: PeriodBase | null;
   readonly dollars: readonly Pick<DollarQuoteDto, 'type' | 'buyPrice' | 'sellPrice' | 'variation24h' | 'isImplied'>[];
-  readonly markets: Pick<MarketsOverviewResponse, 'indices' | 'assets'>;
+  readonly markets: Pick<MarketsOverviewResponse, 'indices' | 'assets' | 'lastSession'>;
   readonly macro: MacroOverviewDto;
 }
 
@@ -189,8 +192,8 @@ export const buildClosingReport = (data: ClosingData): ClosingReport => {
     })
   );
 
-  const merval = index('S&P Merval en pesos');
-  const mervalUsd = index('S&P Merval en dólar CCL');
+  const merval = index(MERVAL);
+  const mervalUsd = index(MERVAL_USD);
   const ranked = markets.assets
     .filter((a) => a.category === 'panel-lider')
     .flatMap((a) => {
@@ -202,8 +205,8 @@ export const buildClosingReport = (data: ClosingData): ClosingReport => {
   const worst = ranked.slice(-3).filter((a) => a.change < 0);
   const mervalChange = merval ? indexChange(merval) : null;
   const stockRows: ReportRow[] = [
-    ...(merval?.value ? [{ label: 'S&P Merval en pesos', cells: [pesos(merval.value, 0)], change: mervalChange, topic: 'acciones_merval' as const }] : []),
-    ...(mervalUsd?.value ? [{ label: 'S&P Merval en dólares', cells: [dollars(mervalUsd.value, 0)], change: indexChange(mervalUsd), topic: 'acciones_merval' as const }] : []),
+    ...(merval?.value ? [{ label: MERVAL, note: 'En puntos', cells: [formatNumber(merval.value)], change: mervalChange, topic: 'acciones_merval' as const }] : []),
+    ...(mervalUsd?.value ? [{ label: 'MSCI Merval en dólares', cells: [dollars(mervalUsd.value)], change: indexChange(mervalUsd), topic: 'acciones_merval' as const }] : []),
     ...[...best, ...worst].map((a) => ({ label: a.ticker, note: a.name, cells: [pesos(a.price)], change: a.change, topic: 'acciones_merval' as const })),
   ];
   const energyRows = present(
@@ -269,7 +272,7 @@ export const buildClosingReport = (data: ClosingData): ClosingReport => {
       : null,
     mepChange !== null ? { topic: 'dolar_brecha', text: `El dólar MEP ${moved(mepChange)} ${words.during}.` } : null,
     mervalChange !== null
-      ? { topic: 'acciones_merval', text: `El Merval en pesos ${moved(mervalChange)}${base ? ` ${words.during}` : ''}.` }
+      ? { topic: 'acciones_merval', text: `El Merval ${moved(mervalChange)}${base ? ` ${words.during}` : ''}.` }
       : null,
     movers.length > 0
       ? { topic: 'acciones_merval', text: `En el panel líder${base ? `, ${words.during}` : ''}, ${movers.join(' y ')}.` }
@@ -320,7 +323,8 @@ export const buildClosingReport = (data: ClosingData): ClosingReport => {
     summary,
     sections,
     agenda,
-    marketOpened: merval?.asOf ? localDay(new Date(merval.asOf)) === day : null,
+    marketOpened: markets.lastSession === null ? null : markets.lastSession === day,
+    lastSession: markets.lastSession,
   };
 };
 
