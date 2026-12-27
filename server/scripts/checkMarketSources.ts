@@ -35,6 +35,13 @@ const main = async () => {
     console.log(`| ${ticker} | ${rows.length} | ${show(a?.variationMonth)} | ${show(a?.variationYear)} | ${show(a?.low52w)} | ${show(a?.high52w)} | ${show(a?.rsi14, 1)} |`);
   }
 
+  console.log('\n| Gráfico | Puntos | Primero | Último | Último en US$ | Precio |\n|---|---|---|---|---|---|');
+  for (const ticker of ['GGAL', 'YPFD', 'METR', 'AAPL (CEDEAR)', 'AL30D', 'TX28', 'GGAL (EE.UU.)', 'SOJA', 'US10Y', 'BTC', 'ORO']) {
+    const a = await MarketsService.getAssetAnalysis(ticker);
+    const last = a?.history.at(-1);
+    console.log(`| ${ticker} | ${a?.history.length} | ${a?.history[0]?.date} | ${last?.date}: ${show(last?.close)} | ${show(last?.closeUsd)} | ${show(a?.price)} |`);
+  }
+
   const withPrice = overview.assets.filter((a) => a.price !== null).length;
   console.log(`\n${withPrice} de ${overview.assets.length} activos con precio.`);
   process.exit(withPrice / overview.assets.length > 0.8 ? 0 : 1);

@@ -21,6 +21,8 @@ export interface LineChartProps {
   readonly bands?: readonly LineChartBand[];
   readonly height?: number;
   readonly min?: number;
+  /** Ancho reservado para los valores del eje. */
+  readonly axisWidth?: number;
 }
 
 const niceStep = (range: number): number => {
@@ -43,6 +45,7 @@ export const LineChart: React.FC<LineChartProps> = ({
   bands = [],
   height = 260,
   min,
+  axisWidth = 44,
 }) => {
   const boxRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -63,7 +66,7 @@ export const LineChart: React.FC<LineChartProps> = ({
   const yMax = Math.ceil((hi + step * 0.15) / step) * step;
   const ticks = Array.from({ length: Math.round((yMax - yMin) / step) + 1 }, (_, i) => yMin + i * step);
 
-  const left = 44;
+  const left = axisWidth;
   const right = 12;
   const top = 10;
   const bottom = 28;
@@ -75,7 +78,7 @@ export const LineChart: React.FC<LineChartProps> = ({
   const line = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p.value).toFixed(1)}`).join('');
   const active = points[activeIndex];
   const labelEvery = Math.max(1, Math.ceil(points.length / Math.max(2, Math.floor(plotW / 64))));
-  const seriesKey = `${points.length}-${points[0]?.label}`;
+  const seriesKey = `${points.length}-${points[0]?.label}-${points[0]?.value}`;
 
   const move = (clientX: number) => {
     const rect = boxRef.current?.getBoundingClientRect();

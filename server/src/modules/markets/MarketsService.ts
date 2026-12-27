@@ -2,6 +2,8 @@ import { globalCache } from '../../core/cache/MemoryCache';
 import { YahooFinanceAdapter, YahooQuote } from '../../core/http/YahooFinanceAdapter';
 import { computeBondMetrics, SOVEREIGN_BONDS } from './bondMath';
 import { computeHistoryMetrics, HistoryMetrics, NO_HISTORY } from './historyMetrics';
+import { getDollarHistory } from '../dolar/dollarHistory';
+import { buildPriceHistory, PricePoint } from './priceHistory';
 import { HistoryService } from './HistoryService';
 import { ASSET_CATALOG, AssetDefinition, MarketCategory } from './marketCatalog';
 import { getCurrencies, getLetras, getPanel, HistoryRow, LetraQuote } from './marketSources';
@@ -52,6 +54,8 @@ export interface MarketsOverviewResponse {
 
 export interface AssetAnalysisDto extends MarketAssetDto {
   readonly context: SectorContext | null;
+  /** Cierres diarios del último año, para el gráfico. */
+  readonly history: readonly PricePoint[];
 }
 
 interface Price {
@@ -231,8 +235,19 @@ export class MarketsService {
     if (!asset) return null;
 
     const def = ASSET_CATALOG.find((d) => d.ticker === asset.ticker);
-    const rows = def ? await HistoryService.load(def) : [];
+    const isInPesos = asset.currency === 'ARS' && asset.unit !== 'percent';
+    const [own, ccl] = await Promise.all([
+      def ? HistoryService.load(def) : [],
+      isInPesos ? getDollarHistory('contadoconliqui') : null,
+    ]);
+    const backup = def?.yahoo && own.length === 0 ? fromYahoo(def, (await YahooFinanceAdapter.getQuote(def.yahoo)) ?? undefined) : null;
+    const rows = own.length > 0 ? own : (backup?.rows ?? []);
     const metrics = asset.price !== null && rows.length > 0 ? computeHistoryMetrics(rows, asset.price) : {};
-    return { ...asset, ...metrics, context: getSectorContext(asset.ticker, asset.category) };
+    return {
+      ...asset,
+      ...metrics,
+      context: getSectorContext(asset.ticker, asset.category),
+      history: asset.price === null ? [] : buildPriceHistory(rows, asset.price, ccl),
+    };
   }
 }
