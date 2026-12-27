@@ -31,10 +31,6 @@ jobs:
       - name: 🧪 Pruebas
         run: npm test
 
-      - name: PRUEBA
-        continue-on-error: true
-        run: npx tsx server/scripts/checkProbe.ts
-
       - name: 🏦 Dólar y BCRA en vivo
         # Depende de servicios externos: informa, pero no bloquea
         continue-on-error: true

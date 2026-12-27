@@ -3,6 +3,7 @@ import { DollarHouse, getDollarHistory } from '../dolar/dollarHistory';
 import { getBcraSeries } from '../macro/bcraSeries';
 import { getCountryRiskRows } from '../macro/MacroService';
 import { HistoryService } from '../markets/HistoryService';
+import { MERVAL, MERVAL_SYMBOL } from '../markets/merval';
 import { ASSET_CATALOG } from '../markets/marketCatalog';
 
 /** Valor de cada cosa al empezar la semana o el mes. Lo que no tiene historial, no figura. */
@@ -45,7 +46,7 @@ const HOUSE_TYPES: readonly (readonly [DollarHouse, string])[] = [
 ];
 
 const INDEX_SYMBOLS = [
-  ['S&P Merval en pesos', '^MERV'],
+  [MERVAL, MERVAL_SYMBOL],
   ['S&P 500', '^GSPC'],
   ['Nasdaq 100', '^NDX'],
 ] as const;

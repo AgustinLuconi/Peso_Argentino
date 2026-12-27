@@ -18,7 +18,7 @@ const report: ClosingReport = {
     { title: 'Dólar', columns: ['Venta'], source: 'x', rows: [{ label: 'Blue', cells: ['$ 1'], topic: 'dolar_brecha' }] },
     { title: 'Acciones', columns: ['Último'], source: 'x', rows: [{ label: 'GGAL', cells: ['$ 2'], topic: 'acciones_merval' }] },
   ],
-  agenda: [], marketOpened: true,
+  agenda: [], marketOpened: true, lastSession: null,
 };
 const pending = (...emails: string[]) => emails.map((email) => ({ email, topics: ['dolar_brecha'] }));
 const monday = (hour: string) => new Date(`2026-12-28T${hour}:00-03:00`);

@@ -49,8 +49,9 @@ const base: ClosingData = {
     { type: 'mep', buyPrice: 1664.79, sellPrice: 1664.79, variation24h: 0, isImplied: true },
   ],
   markets: {
+    lastSession: '2026-12-23',
     indices: [
-      { name: 'S&P Merval en pesos', value: 2848945, currency: 'ARS', variation24h: null, asOf: '2026-12-23T20:00:00.000Z' },
+      { name: 'MSCI Merval', value: 95298.62, currency: null, variation24h: null, asOf: '2026-12-23T20:00:00.000Z' },
     ],
     assets: [
       asset({}),
@@ -90,7 +91,7 @@ describe('Correo de cierre', () => {
     const empty: ClosingData = {
       ...base,
       dollars: [],
-      markets: { indices: [], assets: [] },
+      markets: { indices: [], assets: [], lastSession: null },
       macro: NO_MACRO,
     };
     const report = buildClosingReport(empty);
@@ -133,7 +134,7 @@ describe('Edición semanal', () => {
   const start: PeriodBase = {
     dollars: new Map([['mep', 1600]]),
     assets: new Map([['GGAL', 5000], ['YPFD', 66500]]),
-    indices: new Map([['S&P Merval en pesos', 2_800_000]]),
+    indices: new Map([['MSCI Merval', 93_660]]),
     reserves: 51_900,
     countryRisk: 811,
   };

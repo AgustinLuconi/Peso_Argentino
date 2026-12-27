@@ -13,6 +13,7 @@ const report: ClosingReport = {
   summary: [],
   agenda: [{ day: '2027-01-14', event: 'El INDEC publica la inflación', topic: 'macro_inflacion' }],
   marketOpened: false,
+  lastSession: '2026-12-24',
   sections: [
     {
       title: 'Dólar',
@@ -51,7 +52,7 @@ describe('Datos para el copiloto', () => {
     expect(text).toContain('- MEP (Calculado con el AL30): Venta $ 1.664,79. Variación del día: 0,26%');
     expect(text).toContain('- Blue: Compra $ 1.685,00, Venta $ 1.705,00\n');
     expect(text).toContain('- Fiwind: 25,00% de TNA (hasta $ 750.000)');
-    expect(text).toContain('Hoy no hubo rueda');
+    expect(text).toContain('son del 2026-12-24');
     expect(text).toContain('domingo, 27 de diciembre de 2026');
   });
 
