@@ -1,3 +1,5 @@
+import { recordCall } from './sourceStatus';
+
 export interface RequestOptions extends RequestInit {
   timeoutMs?: number;
 }
@@ -20,6 +22,8 @@ export class HttpClient {
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const start = performance.now();
+    let responded = false;
 
     try {
       const response = await fetch(url, {
@@ -33,7 +37,9 @@ export class HttpClient {
       });
 
       clearTimeout(timer);
-
+      // Un 404 es una respuesta válida: la fuente funciona, pero no tiene ese dato
+      responded = true;
+      recordCall(url, response.ok || response.status === 404, performance.now() - start);
       if (!response.ok) {
         throw new Error(`HTTP ${response.status} from ${url}`);
       }
@@ -41,6 +47,7 @@ export class HttpClient {
       return await read(response);
     } catch (err: any) {
       clearTimeout(timer);
+      if (!responded) recordCall(url, false, performance.now() - start);
       if (err.name === 'AbortError') {
         throw new Error(`Timeout after ${timeoutMs}ms calling ${url}`);
       }

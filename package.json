@@ -19,6 +19,7 @@
     "check:macro": "tsx server/scripts/checkMacro.ts",
     "check:mercado": "tsx server/scripts/checkMarketSources.ts",
     "check:noticias": "tsx server/scripts/checkNews.ts",
+    "check:copiloto": "tsx server/scripts/checkCopilot.ts",
     "check:correo": "tsx server/scripts/checkNewsletter.ts",
     "sync:macro": "tsx server/src/core/sync/SyncMacroData.ts",
     "db:migrate": "tsx server/src/core/database/DatabaseMigrations.ts",
