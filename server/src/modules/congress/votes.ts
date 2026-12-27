@@ -117,9 +117,9 @@ const ORDER_OF_DAY = /^O\.? ?D\.? ?(?:N[°º] ?)?\d+(?:\/\d+)?(?![\d;,/]| y )[ .
 const PROCEDURAL =
   /mocion|apartamiento|cuestion de privilegio|plan de labor|cuarto intermedio|vuelta a comision|sobre tablas|preferencia|pliego|acuerdo para|designacion|juramento/;
 /** Declaraciones honorarias. */
-const HONORARY = /capital (nacional|simbolica)|dia nacional|heroes? nacional/;
+const HONORARY = /capital (nacional|simbolica)|dia nacional|heroes? nacional|fiesta nacional/;
 /** Paquetes de varios temas votados juntos, sin un nombre que diga qué son. */
-const BUNDLE = /^(od\b|acuerdos$|transferencias$|tratados internac|a \d)/;
+const BUNDLE = /^(od\b|acuerdos$|transferencias$|tratados internac|acuerdos para|a \d)/;
 
 interface Fields {
   readonly name: string;
@@ -166,7 +166,9 @@ export const parseSenate = (raw: unknown): VoteRecord[] =>
     const project = text(row.proyecto).replace(ORDER_OF_DAY, '');
     // Si el título trae el nombre completo es mejor que el proyecto, que suele ser una sigla:
     // "Régimen de Incentivo para Inversiones Relevantes. Artículo 3. O.D. 413/2026" frente a "OD 413/26 - RIIR"
-    const fullName = /^O\. ?D\./i.test(title) ? '' : title.split(/\. (?=\p{Lu})/u)[0];
+    // Algunos títulos son solo el número de expediente: "S-611/26-PL"
+    const isCode = /^(O\. ?D\.|[A-Z]{1,3}-\d)/i.test(title);
+    const fullName = isCode ? '' : title.split(/\. (?=\p{Lu})| O\. ?D\. ?\d/u)[0];
     const name = fullName || project;
     const detail = plain(`${title} ${text(row.descripcion)}`);
     return toRecord('Senado', row, {
@@ -201,7 +203,7 @@ export const parseDeputies = (raw: unknown): VoteRecord[] =>
   });
 
 const ECONOMIC =
-  /presupuest|\brigi\b|impuest|tribut|fiscal|ganancias|\biva\b|aranc|aduan|comerci|mercosur|mercado|inversi|deuda|financ|\bbcra\b|\bbanc|moneda|monetari|cambiari|laboral|trabaj|empleo|jubil|previsional|pension|coparticip|energ|combustible|hidrocarbur|\bgas\b|zonas? fria|petrol|miner|glaciar|tarifa|pyme|industrial(?!es)|empresa|consumidor|competencia(?!s)|cabotaje|propiedad privada|hojarasca|economi|privatiz|alquiler|agropec|\bpesca|\bpuerto/;
+  /presupuest|\brigi\b|impuest|tribut|fiscal|ganancias|\biva\b|aranc|aduan|comerci|mercosur|mercado|inversi|deuda|financ|\bbcra\b|\bbanc|moneda|monetari|cambiari|laboral|trabaj|empleo|jubil|previsional|pension|coparticip|energ|combustible|hidrocarbur|\bgas\b|zonas? fria|petrol|miner|glaciar|tarifa|pyme|industrial(?!es)|empresa|consumidor|competencia(?!s)|cabotaje|propiedad privada|hojarasca|economi|privatiz|alquiler|agropec|\bpesca/;
 
 /** Junta las votaciones de un mismo proyecto en un día y se queda con la general. */
 export const groupVotes = (records: readonly VoteRecord[]): BillVote[] => {

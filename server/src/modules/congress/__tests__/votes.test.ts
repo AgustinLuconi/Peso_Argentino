@@ -47,6 +47,8 @@ describe('Votaciones del Senado', () => {
     const titulo = 'Régimen de Incentivo para Inversiones Relevantes. O.D. 413/2026';
     const [vote] = parseSenate([senate({ titulo, proyecto: 'OD 413/26 - RIIR', descripcion: 'SE VOTA EN GENERAL' })]);
     expect(vote.bill).toBe('Régimen de Incentivo para Inversiones Relevantes');
+    const [coded] = parseSenate([senate({ titulo: 'S-611/26-PL', proyecto: 'VANDALISMO RURAL' })]);
+    expect(coded.bill).toBe('Vandalismo rural');
   });
 
   it('descarta honores y paquetes sin nombre, y quita el número de orden del día', () => {
