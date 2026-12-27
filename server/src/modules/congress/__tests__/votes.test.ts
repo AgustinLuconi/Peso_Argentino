@@ -20,6 +20,22 @@ describe('Votaciones del Senado', () => {
     expect(votes[0]).toMatchObject({ bill: 'Presupuesto 2027', day: '2026-12-17', yes: 46, otherVotes: 1, isEconomic: true });
   });
 
+  it('no confunde "Presupuesto General" con una votación en general', () => {
+    const titulo = 'Presupuesto General de la Administración Nacional para el ejercicio fiscal del año 2027.';
+    const [vote] = groupVotes(
+      parseSenate([
+        senate({ titulo: `${titulo} Artículo 67`, proyecto: 'PRESUPUESTO 2027', fecha: '2026-12-18T00:00:00.000Z', afirmativos: 30 }),
+        senate({ titulo: `${titulo} En General`, proyecto: 'PRESUPUESTO 2027', afirmativos: 44 }),
+      ])
+    );
+    expect(vote.yes).toBe(44);
+  });
+
+  it('descarta honores y paquetes sin nombre, y quita el número de orden del día', () => {
+    const names = ['OD 136; 139 Y 275/26', 'OD DE ACUERDOS', 'ACUERDOS', 'HÉROES NACIONALES', 'OD 366/26 - MER. CARBONO'];
+    expect(parseSenate(names.map((proyecto) => senate({ proyecto }))).map((v) => v.bill)).toEqual(['Mercado de carbono']);
+  });
+
   it('toma el nombre del título si falta el proyecto', () => {
     const [vote] = parseSenate([senate({ titulo: 'Modernización Laboral. En General. PE-159/25-PL, O.D. 699/2025' })]);
     expect(vote.bill).toBe('Modernización Laboral');
@@ -63,6 +79,10 @@ describe('Nombres legibles', () => {
   it('pasa de mayúsculas a texto normal y conserva siglas y nombres propios', () => {
     expect(readable('ACUERDO MERCOSUR - UNIÓN EUROPEA')).toBe('Acuerdo Mercosur - Unión Europea');
     expect(readable('SUPER RIGI')).toBe('Súper RIGI');
+    expect(readable('CARTA ORGÁNICA DEL B.C.R.A., LEY 23.928 Y SUS MODIF.')).toBe('Carta orgánica del BCRA, ley 23.928 y sus modificatorias');
+    expect(readable('LEY 24.467, PYMES. MODIF. DEL')).toBe('Ley 24.467, pymes. Modificación');
+    expect(readable('ACUERDO E/ EL MERCOSUR Y LA REP. DE SINGAPUR')).toBe('Acuerdo entre el Mercosur y la República de Singapur');
+    expect(readable('"LEY JOAQUÍN", SEGURIDAD')).toBe('"Ley Joaquín", seguridad');
     expect(readable('TRATADO DE BUDAPEST')).toBe('Tratado de Budapest');
   });
 });

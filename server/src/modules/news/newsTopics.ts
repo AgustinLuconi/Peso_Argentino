@@ -4,8 +4,8 @@ export type NewsTopic = (typeof NEWS_TOPICS)[number];
 /** Palabras que definen cada tema, sin tildes. `*` acepta cualquier terminación. */
 const WORDS: Readonly<Record<NewsTopic, readonly string[]>> = {
   dolar: ['dolar', 'dolares', 'blue', 'mep', 'ccl', 'brecha', 'cambiari*', 'bcra', 'banco central', 'reservas', 'cepo', 'tipo de cambio', 'bandas'],
-  bonos: ['bono', 'bonos', 'deuda', 'riesgo pais', 'lecap', 'lecaps', 'boncap', 'boncaps', 'licitacion', 'bonistas', 'fmi', 'tesoro', 'al30', 'gd30', 'plazo fijo', 'plazos fijos', 'tasa', 'tasas'],
-  precios: ['inflacion', 'ipc', 'precio', 'precios', 'canasta', 'salario', 'salarios', 'sueldo', 'sueldos', 'jubilacion', 'jubilaciones', 'jubilados', 'paritaria', 'paritarias', 'tarifa', 'tarifas', 'consumo', 'alquiler', 'alquileres', 'aumento', 'aumentos', 'anses', 'auh'],
+  bonos: ['bonos', 'deuda', 'credito', 'creditos', 'mora', 'riesgo pais', 'lecap', 'lecaps', 'boncap', 'boncaps', 'licitacion', 'bonistas', 'fmi', 'tesoro', 'al30', 'gd30', 'plazo fijo', 'plazos fijos', 'tasa', 'tasas'],
+  precios: ['inflacion', 'ipc', 'precios', 'canasta', 'salario', 'salarios', 'sueldo', 'sueldos', 'jubilacion', 'jubilaciones', 'jubilados', 'paritaria', 'paritarias', 'tarifa', 'tarifas', 'consumo', 'alquiler', 'alquileres', 'aumento', 'aumentos', 'anses', 'auh'],
   empresas: ['acciones', 'merval', 'adr', 'adrs', 'cedear', 'cedears', 'bolsa', 'empresa', 'empresas', 'banco', 'bancos', 'mercado libre', 'inversion', 'inversiones', 'inversor*', 'rigi', 'pymes', 'industria*'],
   energia: ['ypf', 'vaca muerta', 'petrole*', 'gas', 'gnl', 'miner*', 'litio', 'cobre', 'soja', 'maiz', 'trigo', 'campo', 'cosecha', 'retenciones', 'nafta', 'combustible*', 'energia', 'energetic*', 'electric*'],
   politica: ['milei', 'gobierno', 'congreso', 'senado', 'senadores', 'diputados', 'ley', 'decreto', 'caputo', 'presupuesto', 'eleccion*', 'gobernador*', 'reforma', 'ministro', 'ministerio', 'arca', 'impuesto', 'impuestos', 'monotributo'],

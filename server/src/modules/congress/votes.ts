@@ -36,28 +36,76 @@ const text = (v: unknown) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').tri
 const count = (v: unknown) => (typeof v === 'number' && v >= 0 ? v : null);
 const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
-const ACRONYM = /^(RIGI|IVA|FMI|ARCA|ANSES|YPF|DNU|INTA|INTI|BCRA|II|III|IV|VI|VII|VIII|IX|XI|XII)$/;
-const PROPER_NAMES =
-  /(?<!\p{L})(mercosur|uni[oó]n europea|estados unidos|rep[uú]blica argentina|argentina|naci[oó]n|budapest|singapur|madrid|bruselas|ginebra|malvinas)(?!\p{L})/giu;
+const ACRONYM = /^(RIGI|RIIR|IVA|FMI|ARCA|ANSES|YPF|DNU|INTA|INTI|BCRA|CABA|CAEB|IFA|PCT|II|III|IV|VI|VII|VIII|IX|XI|XII)$/;
 
-/** Los registros vienen en mayúsculas: los pasa a texto normal sin perder siglas ni nombres propios. */
+/** Abreviaturas de los registros, en el orden en que se reemplazan. */
+const EXPANSIONS: readonly (readonly [RegExp, string])[] = [
+  [/B\.C\.R\.A\.?/gi, 'BCRA'],
+  [/C\.A\.B\.A\.?/gi, 'CABA'],
+  [/I\.V\.A\.?/gi, 'IVA'],
+  [/I\.F\.A\.?/gi, 'IFA'],
+  [/BS\. ?AS\.?/gi, 'BUENOS AIRES'],
+  [/REP\. ?ARG\.?/gi, 'REPÚBLICA ARGENTINA'],
+  [/MOD\. SIMPL\./gi, 'MODALIDAD SIMPLIFICADA'],
+  [/DECL\. JURADA/gi, 'DECLARACIÓN JURADA'],
+  [/MAR\. MERCANTE/gi, 'MARINA MERCANTE'],
+  [/MER\. CARBONO/gi, 'MERCADO DE CARBONO'],
+  [/PROP\.? PRIV\b\.?/gi, 'PROPIEDAD PRIVADA'],
+  [/\bE\/ /gi, 'ENTRE '],
+  [/ASCOCIACI[OÓ]N/gi, 'ASOCIACIÓN'],
+  [/\bSUS MODIF\b\.?/gi, 'SUS MODIFICATORIAS'],
+  [/\bMODIF\b\.?/gi, 'MODIFICACIÓN'],
+  [/\bTRANSF\b\.?/gi, 'TRANSFERENCIA'],
+  [/\bPROV\b\./gi, 'PROVINCIA'],
+  [/\bINTERNAC\b\.?/gi, 'INTERNACIONAL'],
+  [/\b(?:INTL|INT)\b\./gi, 'INTERNACIONAL'],
+  [/\bNAC\b\.?/gi, 'NACIONAL'],
+  [/\bCOOP\b\./gi, 'COOPERACIÓN'],
+  [/\bELAB\b\./gi, 'ELABORACIÓN'],
+  [/\bIMP\b\./gi, 'IMPUESTO'],
+  [/\bREP\b\./gi, 'REPÚBLICA'],
+  [/\bPROP\b\./gi, 'PROPIEDAD'],
+  [/\bSIST\b\./gi, 'SISTEMA'],
+  [/\bJUD\b\./gi, 'JUDICIAL'],
+  [/\bJUS\b\./gi, 'JUSTICIA'],
+  [/\bCONV\b\./gi, 'CONVENIO'],
+];
+
+const PROPER_NAMES =
+  /(?<!\p{L})(asociaci[oó]n europea de libre comercio|mercado com[uú]n del sur|mercosur|uni[oó]n europea|estados unidos|rep[uú]blica(?: argentina)?|argentina|naci[oó]n|la haya|haya|budapest|singapur|madrid|bruselas|ginebra|montevideo|washington|malvinas|buenos aires|mar del plata|tucum[aá]n|chaco|salta|corrientes|misiones|jujuy|c[oó]rdoba|mendoza|neuqu[eé]n|chubut|r[ií]o negro|santa cruz|tierra del fuego|joaqu[ií]n|hojarasca)(?!\p{L})/giu;
+
+const SMALL_WORDS = /^(de|del|la|el|y)$/;
+const capitalize = (words: string) =>
+  words
+    .toLowerCase()
+    .split(' ')
+    .map((w, i) => (i > 0 && SMALL_WORDS.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(' ');
+
+/** Los registros vienen en mayúsculas y abreviados: los pasa a texto normal sin perder siglas ni nombres propios. */
 export const readable = (raw: string): string => {
+  const full = EXPANSIONS.reduce((t, [pattern, word]) => t.replace(pattern, word), raw)
+    // Al quitar el trámite puede quedar una frase cortada: "Modificación del"
+    .replace(/(?:[ .,-]+(?:del?|la|las|los|al?|y|en|sobre|vot))+[ .,-]*$/i, '')
+    .replace(/[ .,;-]+$/, '');
   const base =
     raw !== raw.toUpperCase()
-      ? raw
-      : raw
+      ? full
+      : full
           .split(' ')
           .map((w) => (ACRONYM.test(w.replace(/[^A-ZÑ]/g, '')) ? w : w.toLowerCase()))
           .join(' ')
-          .replace(/(^|\. )(\p{Ll})/gu, (_m, start: string, letter: string) => start + letter.toUpperCase());
-  return base
-    .replace(PROPER_NAMES, (m) => m.toLowerCase().replace(/(^|\s)(\p{Ll})/gu, (_m, s: string, l: string) => s + l.toUpperCase()))
-    .replace(/(?<!\p{L})s[uú]per rigi(?!\p{L})/giu, 'Súper RIGI');
+          .replace(/(^[^\p{L}]*|\. )(\p{Ll})/gu, (_m, start: string, letter: string) => start + letter.toUpperCase());
+  return base.replace(PROPER_NAMES, capitalize).replace(/(?<!\p{L})s[uú]per rigi(?!\p{L})/giu, 'Súper RIGI');
 };
 
-const ORDER_OF_DAY = /^O\. ?D\. ?(?:N[°º] ?)?[\d/]+[ .,:-]*/i;
+const ORDER_OF_DAY = /^O\.? ?D\.? ?(?:N[°º] ?)?\d+(?:\/\d+)?(?![\d;,/]| y )[ .:-]*/i;
 const PROCEDURAL =
   /mocion|apartamiento|cuestion de privilegio|plan de labor|cuarto intermedio|vuelta a comision|sobre tablas|preferencia|pliego|acuerdo para|designacion|juramento/;
+/** Declaraciones honorarias. */
+const HONORARY = /capital (nacional|simbolica)|dia nacional|heroes? nacional/;
+/** Paquetes de varios temas votados juntos, sin un nombre que diga qué son. */
+const BUNDLE = /^(od\b|acuerdos$|transferencias$|tratados internac)/;
 
 interface Fields {
   readonly name: string;
@@ -74,7 +122,8 @@ const toRecord = (chamber: Chamber, row: Record<string, unknown>, f: Fields): Vo
   const no = count(f.no);
   if (!at || Number.isNaN(at.getTime()) || yes === null || no === null || yes + no === 0) return [];
   if (!/^(afirmativ|negativ)/i.test(result) || f.name.length < 4) return [];
-  if (PROCEDURAL.test(plain(`${f.name} ${f.title}`))) return [];
+  const name = plain(f.name);
+  if (PROCEDURAL.test(plain(`${f.name} ${f.title}`)) || HONORARY.test(name) || BUNDLE.test(name)) return [];
   return [
     {
       chamber,
@@ -100,7 +149,8 @@ export const parseSenate = (raw: unknown): VoteRecord[] =>
     return toRecord('Senado', row, {
       name,
       title,
-      isGeneral: /general/.test(detail) || !/\b(arts?|articulos?|titulo|capitulo|cap|inciso|anexo|particular)\b/.test(detail),
+      // "Presupuesto General de la Administración... Artículo 67" no es una votación en general
+      isGeneral: /\ben (general|gral)\b/.test(detail) || !/\b(arts?|articulos?|titulo|capitulo|cap|inciso|anexo|particular)\b/.test(detail),
       yes: row.afirmativos,
       no: row.negativos,
     });
@@ -122,7 +172,7 @@ export const parseDeputies = (raw: unknown): VoteRecord[] =>
   });
 
 const ECONOMIC =
-  /presupuest|\brigi\b|impuest|tribut|fiscal|ganancias|\biva\b|aranc|aduan|comerci|mercosur|inversi|deuda|financ|\bbanc|moneda|monetari|cambiari|labor|trabaj|empleo|jubil|previsional|pension|coparticip|energ|hidrocarbur|\bgas\b|petrol|miner|glaciar|tarifa|pyme|industri|empresa|consumidor|competencia|cabotaje|patente|economi|privatiz|alquiler|agropec|\bpesca|\bpuert/;
+  /presupuest|\brigi\b|impuest|tribut|fiscal|ganancias|\biva\b|aranc|aduan|comerci|mercosur|mercado|inversi|deuda|financ|\bbcra\b|\bbanc|moneda|monetari|cambiari|laboral|trabaj|empleo|jubil|previsional|pension|coparticip|energ|combustible|hidrocarbur|\bgas\b|zonas frias|petrol|miner|glaciar|tarifa|pyme|industrial(?!es)|empresa|consumidor|competencia(?!s)|cabotaje|propiedad privada|hojarasca|economi|privatiz|alquiler|agropec|\bpesca|\bpuerto/;
 
 /** Junta las votaciones de un mismo proyecto en un día y se queda con la general. */
 export const groupVotes = (records: readonly VoteRecord[]): BillVote[] => {
