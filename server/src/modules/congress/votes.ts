@@ -6,10 +6,14 @@ export interface VoteRecord {
   readonly chamber: Chamber;
   /** ISO 8601 */
   readonly at: string;
+  /** Identifica el proyecto entre las votaciones de un día. */
+  readonly key: string;
   /** Nombre del proyecto, ya legible. */
   readonly bill: string;
   /** La votación decide el proyecto completo y no un artículo. */
   readonly isGeneral: boolean;
+  /** Una cámara acepta los cambios de la otra: si se aprueba, es ley. */
+  readonly isFinal: boolean;
   readonly approved: boolean;
   readonly yes: number;
   readonly no: number;
@@ -29,6 +33,8 @@ export interface BillVote {
   /** Votaciones de artículos o capítulos del mismo proyecto. */
   readonly otherVotes: number;
   readonly isEconomic: boolean;
+  /** Con esta votación se convirtió en ley. Si no se sabe, `false`. */
+  readonly isLaw: boolean;
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
@@ -45,7 +51,7 @@ const EXPANSIONS: readonly (readonly [RegExp, string])[] = [
   [/I\.V\.A\.?/gi, 'IVA'],
   [/I\.F\.A\.?/gi, 'IFA'],
   [/BS\. ?AS\.?/gi, 'BUENOS AIRES'],
-  [/REP\. ?ARG\.?/gi, 'REPÚBLICA ARGENTINA'],
+  [/REP\. ?ARG\b\.?/gi, 'REPÚBLICA ARGENTINA'],
   [/MOD\. SIMPL\./gi, 'MODALIDAD SIMPLIFICADA'],
   [/DECL\. JURADA/gi, 'DECLARACIÓN JURADA'],
   [/MAR\. MERCANTE/gi, 'MARINA MERCANTE'],
@@ -57,6 +63,10 @@ const EXPANSIONS: readonly (readonly [RegExp, string])[] = [
   [/\bMODIF\b\.?/gi, 'MODIFICACIÓN'],
   [/\bTRANSF\b\.?/gi, 'TRANSFERENCIA'],
   [/\bPROV\b\./gi, 'PROVINCIA'],
+  [/\bGRAL\b\.?/gi, 'GENERAL'],
+  [/\bCORRESP\b\.?/gi, 'CORRESPONDIENTE'],
+  [/\bGOB\b\./gi, 'GOBIERNO'],
+  [/-?\bEEUU(?: DE AM[EÉ]RICA)?-?/gi, 'ESTADOS UNIDOS'],
   [/\bINTERNAC\b\.?/gi, 'INTERNACIONAL'],
   [/\b(?:INTL|INT)\b\./gi, 'INTERNACIONAL'],
   [/\bNAC\b\.?/gi, 'NACIONAL'],
@@ -87,7 +97,8 @@ export const readable = (raw: string): string => {
   const full = EXPANSIONS.reduce((t, [pattern, word]) => t.replace(pattern, word), raw)
     // Al quitar el trámite puede quedar una frase cortada: "Modificación del"
     .replace(/(?:[ .,-]+(?:del?|la|las|los|al?|y|en|sobre|vot))+[ .,-]*$/i, '')
-    .replace(/[ .,;-]+$/, '');
+    .replace(/[ .,;-]+$/, '')
+    .replace(/(?<=[^., ])(?<! de)(?= MODIFICACIÓN$)/, '.');
   const base =
     raw !== raw.toUpperCase()
       ? full
@@ -96,7 +107,10 @@ export const readable = (raw: string): string => {
           .map((w) => (ACRONYM.test(w.replace(/[^A-ZÑ]/g, '')) ? w : w.toLowerCase()))
           .join(' ')
           .replace(/(^[^\p{L}]*|\. )(\p{Ll})/gu, (_m, start: string, letter: string) => start + letter.toUpperCase());
-  return base.replace(PROPER_NAMES, capitalize).replace(/(?<!\p{L})s[uú]per rigi(?!\p{L})/giu, 'Súper RIGI');
+  return base
+    .replace(PROPER_NAMES, capitalize)
+    .replace(/(?<=República de )\p{Ll}/gu, (letter) => letter.toUpperCase())
+    .replace(/(?<!\p{L})s[uú]per rigi(?!\p{L})/giu, 'Súper RIGI');
 };
 
 const ORDER_OF_DAY = /^O\.? ?D\.? ?(?:N[°º] ?)?\d+(?:\/\d+)?(?![\d;,/]| y )[ .:-]*/i;
@@ -105,12 +119,14 @@ const PROCEDURAL =
 /** Declaraciones honorarias. */
 const HONORARY = /capital (nacional|simbolica)|dia nacional|heroes? nacional/;
 /** Paquetes de varios temas votados juntos, sin un nombre que diga qué son. */
-const BUNDLE = /^(od\b|acuerdos$|transferencias$|tratados internac)/;
+const BUNDLE = /^(od\b|acuerdos$|transferencias$|tratados internac|a \d)/;
 
 interface Fields {
   readonly name: string;
   readonly title: string;
+  readonly key: string;
   readonly isGeneral: boolean;
+  readonly isFinal: boolean;
   readonly yes: unknown;
   readonly no: unknown;
 }
@@ -128,8 +144,10 @@ const toRecord = (chamber: Chamber, row: Record<string, unknown>, f: Fields): Vo
     {
       chamber,
       at: at.toISOString(),
+      key: plain(f.key),
       bill: readable(f.name),
       isGeneral: f.isGeneral,
+      isFinal: f.isFinal,
       approved: /^afirmativ/i.test(result),
       yes,
       no,
@@ -140,58 +158,78 @@ const toRecord = (chamber: Chamber, row: Record<string, unknown>, f: Fields): Vo
 
 const rowsOf = (raw: unknown): Record<string, unknown>[] => (Array.isArray(raw) ? raw.filter(isRecord) : []);
 
+const FINAL = /aceptacion de las modif/;
+
 export const parseSenate = (raw: unknown): VoteRecord[] =>
   rowsOf(raw).flatMap((row) => {
     const title = text(row.titulo);
-    // Sin nombre de proyecto, el título empieza con él: "Modernización Laboral. Título VII. PE-159/25"
-    const name = (text(row.proyecto) || title.replace(ORDER_OF_DAY, '').split('. ')[0]).replace(ORDER_OF_DAY, '');
-    const detail = plain(title);
+    const project = text(row.proyecto).replace(ORDER_OF_DAY, '');
+    // Si el título trae el nombre completo es mejor que el proyecto, que suele ser una sigla:
+    // "Régimen de Incentivo para Inversiones Relevantes. Artículo 3. O.D. 413/2026" frente a "OD 413/26 - RIIR"
+    const fullName = /^O\. ?D\./i.test(title) ? '' : title.split(/\. (?=\p{Lu})/u)[0];
+    const name = fullName || project;
+    const detail = plain(`${title} ${text(row.descripcion)}`);
     return toRecord('Senado', row, {
       name,
       title,
+      key: project || name,
       // "Presupuesto General de la Administración... Artículo 67" no es una votación en general
-      isGeneral: /\ben (general|gral)\b/.test(detail) || !/\b(arts?|articulos?|titulo|capitulo|cap|inciso|anexo|particular)\b/.test(detail),
+      isGeneral: /\ben (general|gral)\b/.test(detail) || !/\b(arts?|articulos?|tit|titulo|capitulo|cap|inciso|anexo|particular)\b/.test(detail),
+      isFinal: FINAL.test(detail),
       yes: row.afirmativos,
       no: row.negativos,
     });
   });
 
 const PROCEDURE_TAIL =
-  /[ .,-]+(?:DICT\.|DICTAMEN|VOT\.|VOTACI[OÓ]N|CAP[IÍ]TULO|T[IÍ]TULO|ARTS?\.|ART[IÍ]CULOS?|EN GRAL|EN GENERAL|EN PART).*$/i;
+  /[ .,-]+(?:DICT\.|DICTAMEN|VOT\.?|VOTACI[OÓ]N|CAP[IÍ]TULO|T[IÍ]TULO|ARTS?\.|ART[IÍ]CULOS?|EN GRAL|EN GENERAL|EN PART|ACEPTACI[OÓ]N DE LAS)(?![\p{L}]).*$/iu;
 
 export const parseDeputies = (raw: unknown): VoteRecord[] =>
   rowsOf(raw).flatMap((row) => {
     const title = text(row.titulo);
+    const name = title.replace(ORDER_OF_DAY, '').replace(PROCEDURE_TAIL, '').replace(/[ .,-]+$/, '');
+    const isFinal = FINAL.test(plain(title));
     return toRecord('Diputados', row, {
-      name: title.replace(ORDER_OF_DAY, '').replace(PROCEDURE_TAIL, '').replace(/[ .,-]+$/, ''),
+      name,
       title,
-      isGeneral: /en gral|en general/.test(plain(title)),
+      key: name,
+      isGeneral: isFinal || /\ben (gral|general)\b/.test(plain(title)),
+      isFinal,
       yes: row.votosAfirmativos,
       no: row.votosNegativos,
     });
   });
 
 const ECONOMIC =
-  /presupuest|\brigi\b|impuest|tribut|fiscal|ganancias|\biva\b|aranc|aduan|comerci|mercosur|mercado|inversi|deuda|financ|\bbcra\b|\bbanc|moneda|monetari|cambiari|laboral|trabaj|empleo|jubil|previsional|pension|coparticip|energ|combustible|hidrocarbur|\bgas\b|zonas frias|petrol|miner|glaciar|tarifa|pyme|industrial(?!es)|empresa|consumidor|competencia(?!s)|cabotaje|propiedad privada|hojarasca|economi|privatiz|alquiler|agropec|\bpesca|\bpuerto/;
+  /presupuest|\brigi\b|impuest|tribut|fiscal|ganancias|\biva\b|aranc|aduan|comerci|mercosur|mercado|inversi|deuda|financ|\bbcra\b|\bbanc|moneda|monetari|cambiari|laboral|trabaj|empleo|jubil|previsional|pension|coparticip|energ|combustible|hidrocarbur|\bgas\b|zonas? fria|petrol|miner|glaciar|tarifa|pyme|industrial(?!es)|empresa|consumidor|competencia(?!s)|cabotaje|propiedad privada|hojarasca|economi|privatiz|alquiler|agropec|\bpesca|\bpuerto/;
 
 /** Junta las votaciones de un mismo proyecto en un día y se queda con la general. */
 export const groupVotes = (records: readonly VoteRecord[]): BillVote[] => {
   const groups = new Map<string, VoteRecord[]>();
   for (const record of records) {
-    const id = `${record.chamber}|${localDay(new Date(record.at))}|${plain(record.bill)}`;
+    const id = `${record.chamber}|${localDay(new Date(record.at))}|${record.key}`;
     groups.set(id, [...(groups.get(id) ?? []), record]);
   }
   return [...groups]
     .flatMap(([id, group]) => {
-      const main = [...group].sort((a, b) => a.at.localeCompare(b.at)).find((r) => r.isGeneral);
+      // Si la votación en general se repite, vale la última
+      const main = group.filter((r) => r.isGeneral).sort((a, b) => b.at.localeCompare(a.at))[0];
       if (!main) return [];
-      const { isGeneral: _isGeneral, at, ...vote } = main;
-      return [
-        {
-          at,
-          vote: { id, ...vote, day: localDay(new Date(at)), otherVotes: group.length - 1, isEconomic: ECONOMIC.test(plain(vote.bill)) },
-        },
-      ];
+      const { chamber, bill, approved, yes, no, abstentions, at } = main;
+      const vote: BillVote = {
+        id,
+        chamber,
+        day: localDay(new Date(at)),
+        bill,
+        approved,
+        yes,
+        no,
+        abstentions,
+        otherVotes: group.filter((r) => !r.isGeneral).length,
+        isEconomic: ECONOMIC.test(plain(bill)),
+        isLaw: approved && main.isFinal,
+      };
+      return [{ at, vote }];
     })
     .sort((a, b) => b.at.localeCompare(a.at))
     .map((g) => g.vote);

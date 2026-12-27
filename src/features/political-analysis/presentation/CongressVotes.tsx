@@ -15,7 +15,7 @@ const VoteRow: React.FC<{ vote: BillVote }> = ({ vote }) => {
       <div className="min-w-0">
         <p className="font-medium leading-snug text-ink text-pretty">{vote.bill}</p>
         <p className="mt-1 text-[13px] text-muted">
-          {vote.approved ? 'Aprobado' : 'Rechazado'} en {vote.chamber === 'Senado' ? 'el Senado' : 'Diputados'} el {DAY.format(new Date(vote.day))}
+          {vote.isLaw ? 'Convertido en ley' : vote.approved ? 'Aprobado' : 'Rechazado'} en {vote.chamber === 'Senado' ? 'el Senado' : 'Diputados'} el {DAY.format(new Date(vote.day))}
           {vote.otherVotes > 0 && `. Además, ${vote.otherVotes} ${vote.otherVotes === 1 ? 'votación' : 'votaciones'} por artículos`}
         </p>
       </div>

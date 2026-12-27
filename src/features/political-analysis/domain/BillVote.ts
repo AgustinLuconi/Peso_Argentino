@@ -11,6 +11,8 @@ export interface BillVote {
   /** Votaciones de artículos del mismo proyecto. */
   readonly otherVotes: number;
   readonly isEconomic: boolean;
+  /** Con esta votación se convirtió en ley. */
+  readonly isLaw: boolean;
 }
 
 export interface CongressOverview {
