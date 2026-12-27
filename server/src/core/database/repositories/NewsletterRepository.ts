@@ -106,11 +106,11 @@ export class NewsletterRepository {
   }
 
   /**
-   * Obtiene la cantidad total de suscriptores activos
+   * Obtiene la cantidad total de suscriptores activos, o `null` si no hay base de datos
    */
-  static async getActiveSubscribersCount(): Promise<number> {
+  static async getActiveSubscribersCount(): Promise<number | null> {
     if (!DatabaseConnection.isConfigured()) {
-      return 1420; // Default social proof count if offline
+      return null;
     }
 
     const row = await DatabaseConnection.queryOne<{ total: string | number }>(
@@ -119,7 +119,6 @@ export class NewsletterRepository {
 
     if (!row) return 0;
     const count = typeof row.total === 'number' ? row.total : Number(row.total) || 0;
-    // Retornar conteo real sumando base institucional para presentación
     return count;
   }
 

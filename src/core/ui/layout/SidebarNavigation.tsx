@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect } from 'react';
 import {
   Banknote,
   Calculator,
@@ -148,23 +148,6 @@ export const SidebarNavigation: React.FC<SidebarNavigationProps> = ({
   isOpen,
   onClose,
 }) => {
-  const navRef = useRef<HTMLElement>(null);
-  const [marker, setMarker] = useState<{ top: number; height: number } | null>(null);
-
-  // La marca activa se desliza hasta el módulo elegido
-  useLayoutEffect(() => {
-    const nav = navRef.current;
-    if (!nav) return;
-    const measure = () => {
-      const el = nav.querySelector<HTMLElement>('[aria-current="page"]');
-      if (el) setMarker({ top: el.offsetTop, height: el.offsetHeight });
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(nav);
-    return () => ro.disconnect();
-  }, [activeFeature]);
-
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -194,14 +177,7 @@ export const SidebarNavigation: React.FC<SidebarNavigationProps> = ({
           </button>
         </div>
 
-        <nav ref={navRef} aria-label="Secciones" className="relative flex-1 overflow-y-auto no-scrollbar px-2 pb-4">
-          {marker && (
-            <span
-              aria-hidden
-              className="absolute left-2 right-2 top-0 rounded-lg bg-white/10 transition-transform duration-300 ease-out"
-              style={{ height: marker.height, transform: `translateY(${marker.top}px)` }}
-            />
-          )}
+        <nav aria-label="Secciones" className="flex-1 overflow-y-auto no-scrollbar px-2 pb-4">
           {NAV_GROUPS.map((group) => (
             <div key={group.title} className="pt-4 first:pt-1">
               <h2 className="px-3 pb-1.5 text-xs font-medium text-white/50">{group.title}</h2>
@@ -214,8 +190,8 @@ export const SidebarNavigation: React.FC<SidebarNavigationProps> = ({
                         onClick={() => go(item.id)}
                         aria-current={active ? 'page' : undefined}
                         className={clsx(
-                          'relative w-full h-10 px-3 rounded-lg flex items-center gap-3 text-sm text-left',
-                          active ? 'text-white font-medium' : 'text-white/70 hover:text-white'
+                          'w-full h-10 px-3 rounded-lg flex items-center gap-3 text-sm text-left transition-colors duration-200',
+                          active ? 'bg-white/10 text-white font-medium' : 'text-white/70 hover:text-white'
                         )}
                       >
                         <span className={active ? 'text-[#7cbee9]' : ''}>{item.icon}</span>
