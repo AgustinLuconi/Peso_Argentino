@@ -37,25 +37,20 @@ const main = async () => {
   }
 
   console.log('\n| Gráfico | Puntos | Primero | Último | Último en US$ | Precio |\n|---|---|---|---|---|---|');
-  for (const ticker of ['GGAL', 'YPFD', 'METR', 'AAPL (CEDEAR)', 'AL30D', 'TX28', 'GGAL (EE.UU.)', 'SOJA', 'US10Y', 'BTC', 'ORO']) {
+  for (const ticker of ['GGAL', 'YPFD', 'MIRG', 'SPY (CEDEAR)', 'AAPL (CEDEAR)', 'AL30D', 'TX28', 'GGAL (EE.UU.)', 'SOJA', 'US10Y', 'BTC', 'ORO']) {
     const a = await MarketsService.getAssetAnalysis(ticker);
     const last = a?.history.at(-1);
     console.log(`| ${ticker} | ${a?.history.length} | ${a?.history[0]?.date} | ${last?.date}: ${show(last?.close)} | ${show(last?.closeUsd)} | ${show(a?.price)} |`);
   }
 
-  // TEMPORAL
-  for (const t of ['MIRG', 'SPY (CEDEAR)']) {
-    const def = ASSET_CATALOG.find((d) => d.ticker === t);
-    const rows = def ? await HistoryService.load(def) : [];
-    rows.forEach((r, i) => { const p = rows[i - 1]; if (p && (r.close / p.close > 1.8 || p.close / r.close > 1.8)) console.log('PRUEBA', t, JSON.stringify([rows[i - 2], p, r, rows[i + 1]])); });
-  }
+  // Un corte nuevo suele ser un split que falta cargar en splits.ts
   const breaks: string[] = [];
   for (const def of ASSET_CATALOG) {
     const rows = await HistoryService.load(def);
     const usable = usableRows(rows, rows.at(-1)?.close ?? 0, new Date());
     if (rows.length > 0 && usable.length < Math.min(rows.length, 240)) breaks.push(`${def.ticker}: ${usable.length} de ${rows.length}, desde ${usable[0]?.date}`);
   }
-  console.log('PRUEBA cortes', breaks.join(' | '));
+  console.log(`\nHistoriales cortados: ${breaks.join(' | ') || 'ninguno'}`);
   const withPrice = overview.assets.filter((a) => a.price !== null).length;
   console.log(`\n${withPrice} de ${overview.assets.length} activos con precio.`);
   process.exit(withPrice / overview.assets.length > 0.8 ? 0 : 1);
