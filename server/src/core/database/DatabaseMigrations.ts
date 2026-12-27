@@ -138,6 +138,15 @@ export class DatabaseMigrations {
         );
       `);
 
+      // Historiales de precios, para no descargarlos cada vez que Render despierta el servidor
+      await DatabaseConnection.execute(`
+        CREATE TABLE IF NOT EXISTS price_history (
+          history_key VARCHAR(60) PRIMARY KEY,
+          rows_json TEXT NOT NULL,
+          fetched_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+      `);
+
       console.log('[Database] ✅ Migraciones en Neon PostgreSQL completadas exitosamente.');
     } catch (err) {
       console.error('[Database] ❌ Error durante migraciones en Neon:', err);

@@ -190,6 +190,7 @@ export class MarketsService {
     const yahooSymbols = ASSET_CATALOG.flatMap((d) => (d.yahoo && (!primary.has(d.ticker) || !d.history) ? [d.yahoo] : []));
     const yahoo = await YahooFinanceAdapter.getQuotes([...INDEX_SYMBOLS, ...yahooSymbols]);
 
+    await HistoryService.restore();
     const assets = ASSET_CATALOG.map((def) => {
       const backup = def.yahoo ? fromYahoo(def, yahoo.get(def.yahoo)) : null;
       const quote = primary.get(def.ticker) ?? backup;
