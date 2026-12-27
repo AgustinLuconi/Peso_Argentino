@@ -1,6 +1,7 @@
 import { createUnsubscribeToken } from '../../core/middleware/AdminAuth';
 import { NewsletterRepository } from '../../core/database/repositories/NewsletterRepository';
-import { ClosingReport, loadClosingReport } from './closingReport';
+import { ClosingReport, forTopics, loadClosingReport, subjectOf } from './closingReport';
+import { dueEditions, Edition } from './editions';
 import { renderEmail } from './emailTemplate';
 
 export interface DispatchResult {
@@ -11,13 +12,13 @@ export interface DispatchResult {
   readonly recipient: string;
 }
 
-export interface BatchDispatchReport {
-  readonly totalSubscribers: number;
-  readonly sentCount: number;
-  readonly failedCount: number;
-  /** Por qué no se envió la edición, si no salió. */
+export interface EditionDispatchReport {
+  readonly edition: string;
+  readonly pending: number;
+  readonly sent: number;
+  readonly failed: number;
+  /** Por qué no se envió, si no salió. */
   readonly skipped?: string;
-  readonly timestamp: string;
 }
 
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
@@ -35,7 +36,16 @@ export const unsubscribeUrlFor = (email: string): string | null => {
   );
 };
 
+/** Si no se pudo enviar, se espera antes de volver a armar el informe. */
+const RETRY_MS = 10 * 60 * 1000;
+/** Resend limita los pedidos por segundo. */
+const SPACING_MS = 600;
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
 export class EmailDispatcherService {
+  private static isRunning = false;
+  private static readonly retryAt = new Map<string, number>();
+
   static async dispatchEmail(email: string): Promise<DispatchResult> {
     const recipient = (email || '').trim().toLowerCase();
     if (!EMAIL_REGEX.test(recipient)) {
@@ -63,7 +73,7 @@ export class EmailDispatcherService {
         body: JSON.stringify({
           from: process.env.NEWSLETTER_FROM || 'Peso Argentino <onboarding@resend.dev>',
           to: recipient,
-          subject: report.subject,
+          subject: subjectOf(report),
           html: renderEmail(report, unsubscribeUrlFor(recipient)),
         }),
       });
@@ -75,25 +85,49 @@ export class EmailDispatcherService {
     return { success: false, message: 'El servicio de correo rechazó el envío.', status: 'error', recipient };
   }
 
-  /** Envía la edición diaria. Si faltan datos o la bolsa no operó, no envía nada. */
-  static async dispatchDailyBatch(): Promise<BatchDispatchReport> {
-    const timestamp = new Date().toISOString();
-    const subscribers = await NewsletterRepository.getActiveSubscribers('daily');
-    const skip = (skipped: string): BatchDispatchReport => {
-      console.warn(`[EmailDispatcher] ${skipped}`);
-      return { totalSubscribers: subscribers.length, sentCount: 0, failedCount: 0, skipped, timestamp };
-    };
-    if (subscribers.length === 0) return skip('No hay suscriptores activos.');
-
-    const report = await loadClosingReport();
-    if (!report) return skip(NO_DATA);
-    if (report.marketOpened === false) return skip('Hoy no operó la bolsa. No se envió nada.');
-
-    let sentCount = 0;
-    for (const subscriber of subscribers) {
-      if ((await this.send(subscriber.email, report)).success) sentCount++;
+  /** Envía las ediciones que ya deberían haber salido, a quienes todavía no las recibieron. */
+  static async dispatchDue(now: Date = new Date()): Promise<readonly EditionDispatchReport[]> {
+    if (this.isRunning) return [];
+    this.isRunning = true;
+    try {
+      const reports: EditionDispatchReport[] = [];
+      for (const edition of dueEditions(now)) {
+        if ((this.retryAt.get(edition.key) ?? 0) > now.getTime()) continue;
+        const pending = await NewsletterRepository.getPendingSubscribers(edition.key, edition.kind);
+        if (pending.length === 0) continue;
+        const report = await this.dispatchEdition(edition, pending);
+        if (report.skipped) this.retryAt.set(edition.key, now.getTime() + RETRY_MS);
+        console.log('[EmailDispatcher]', JSON.stringify(report));
+        reports.push(report);
+      }
+      return reports;
+    } finally {
+      this.isRunning = false;
     }
-    console.log(`[EmailDispatcher] ${sentCount} de ${subscribers.length} correos enviados.`);
-    return { totalSubscribers: subscribers.length, sentCount, failedCount: subscribers.length - sentCount, timestamp };
+  }
+
+  private static async dispatchEdition(
+    edition: Edition,
+    pending: readonly { readonly email: string; readonly topics: readonly string[] }[]
+  ): Promise<EditionDispatchReport> {
+    const skip = (skipped: string) => ({ edition: edition.key, pending: pending.length, sent: 0, failed: 0, skipped });
+    if (!process.env.RESEND_API_KEY) return skip('Falta configurar RESEND_API_KEY.');
+    if (!unsubscribeUrlFor(pending[0].email)) return skip('Falta NEWSLETTER_ADMIN_KEY: el correo saldría sin enlace de baja.');
+
+    const report = await loadClosingReport(edition);
+    if (!report) return skip(NO_DATA);
+    if (edition.kind === 'daily' && report.marketOpened === false) return skip('Hoy no operó la bolsa.');
+
+    let sent = 0;
+    let failed = 0;
+    for (const { email, topics } of pending) {
+      if (!(await NewsletterRepository.claimDelivery(edition.key, email))) continue;
+      const { success } = await this.send(email, forTopics(report, topics));
+      await NewsletterRepository.finishDelivery(edition.key, email, success);
+      if (success) sent++;
+      else failed++;
+      await sleep(SPACING_MS);
+    }
+    return { edition: edition.key, pending: pending.length, sent, failed };
   }
 }

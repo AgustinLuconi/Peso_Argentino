@@ -49,7 +49,7 @@ const toIndicator = (rows: readonly SeriesRow[] | null): Indicator | null => {
 const countryRisk = new LastGood<SeriesRow[]>(15 * 60 * 1000, 3 * 24 * 60 * 60 * 1000);
 const inflationDate = new LastGood<string>(6 * 60 * 60 * 1000, 24 * 60 * 60 * 1000);
 
-/** Últimos 30 días de ArgentinaDatos. */
+/** Últimos 45 días de ArgentinaDatos. */
 export const getCountryRiskRows = (): Promise<SeriesRow[] | null> =>
   countryRisk.get('riesgo-pais', async () => {
     const raw = await HttpClient.get<unknown>('https://api.argentinadatos.com/v1/finanzas/indices/riesgo-pais', {
@@ -57,7 +57,7 @@ export const getCountryRiskRows = (): Promise<SeriesRow[] | null> =>
     });
     if (!Array.isArray(raw)) return null;
     const rows = raw
-      .slice(-30)
+      .slice(-45)
       .flatMap((r: unknown) =>
         isRecord(r) && typeof r.valor === 'number' && r.valor > 0 && typeof r.fecha === 'string'
           ? [{ date: r.fecha.slice(0, 10), value: r.valor }]

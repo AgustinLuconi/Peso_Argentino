@@ -1,0 +1,26 @@
+name: Despertar el servidor para enviar los correos
+
+# Render duerme el servidor gratuito cuando nadie lo usa. Esta tarea solo lo despierta:
+# el servidor decide qué correos faltan y nunca envía dos veces la misma edición.
+# Hay varios horarios porque GitHub puede demorar o saltear alguno.
+on:
+  schedule:
+    # Lunes a viernes: 17:22, 17:37 y 18:12 de Argentina
+    - cron: '22,37 20 * * 1-5'
+    - cron: '12 21 * * 1-5'
+    # Sábados: 10:07 y 11:07 de Argentina
+    - cron: '7 13,14 * * 6'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  wake-up:
+    name: Despertar
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Consultar el estado del servidor
+        run: |
+          curl --fail --silent --show-error --max-time 120 --retry 4 --retry-delay 20 --retry-all-errors \
+            https://peso-argentino-backend.onrender.com/api/v1/health

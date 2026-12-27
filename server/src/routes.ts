@@ -348,9 +348,10 @@ v1Router.get('/newsletter/stats', async (_req: Request, res: Response) => {
   }
 });
 
-v1Router.get('/newsletter/sample-preview', async (_req: Request, res: Response) => {
+v1Router.get('/newsletter/sample-preview', async (req: Request, res: Response) => {
   try {
-    const preview = await NewsletterService.getPreview();
+    const options = NewsletterService.parsePreviewQuery(req.query);
+    const preview = await NewsletterService.getPreview(options.frequency, options.topics);
     if (!preview) {
       res.status(503).json({ success: false, error: 'No hay datos suficientes para armar el informe' });
       return;
@@ -371,9 +372,10 @@ v1Router.post('/newsletter/dispatch', requireAdminKey, async (req: Request, res:
   }
 });
 
-v1Router.get('/newsletter/download-html', async (_req: Request, res: Response) => {
+v1Router.get('/newsletter/download-html', async (req: Request, res: Response) => {
   try {
-    const preview = await NewsletterService.getPreview();
+    const options = NewsletterService.parsePreviewQuery(req.query);
+    const preview = await NewsletterService.getPreview(options.frequency, options.topics);
     if (!preview) {
       res.status(503).json({ success: false, error: 'No hay datos suficientes para armar el informe' });
       return;
@@ -441,7 +443,7 @@ v1Router.get('/newsletter/unsubscribe-direct', async (req: Request, res: Respons
 
 v1Router.post('/newsletter/dispatch-batch', requireAdminKey, async (_req: Request, res: Response) => {
   try {
-    const report = await EmailDispatcherService.dispatchDailyBatch();
+    const report = await EmailDispatcherService.dispatchDue();
     res.json({ success: true, data: report });
   } catch (error: unknown) {
     res.status(500).json({ success: false, message: getErrorMessage(error) });

@@ -1,26 +1,32 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Download, Printer } from 'lucide-react';
-import { API_CONFIG } from '@core/config/api.config';
-import { NewsletterPreview } from '@features/newsletter/domain/NewsletterTypes';
+import { NewsletterFrequency, NewsletterPreview } from '@features/newsletter/domain/NewsletterTypes';
 import { NewsletterApiClient } from '@features/newsletter/infrastructure/NewsletterApiClient';
 import { Button } from './Button';
 import { LoadError } from './LoadError';
 import { Loader } from './Loader';
 import { Modal } from './Modal';
 
-/** Muestra el mismo correo que reciben los suscriptores, con los datos de hoy. */
-export const NewsletterPreviewModal: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ isOpen, onClose }) => {
+export interface NewsletterPreviewModalProps {
+  readonly isOpen: boolean;
+  readonly onClose: () => void;
+  readonly frequency: NewsletterFrequency;
+  readonly topics: readonly string[];
+}
+
+/** Muestra el mismo correo que recibiría la persona con la frecuencia y los temas que eligió. */
+export const NewsletterPreviewModal: React.FC<NewsletterPreviewModalProps> = ({ isOpen, onClose, frequency, topics }) => {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [preview, setPreview] = useState<NewsletterPreview | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   const load = useCallback(() => {
     setIsLoading(true);
-    NewsletterApiClient.getPreview().then((result) => {
+    NewsletterApiClient.getPreview(frequency, topics).then((result) => {
       setPreview(result);
       setIsLoading(false);
     });
-  }, []);
+  }, [frequency, topics]);
 
   useEffect(() => {
     if (isOpen) load();
@@ -29,7 +35,7 @@ export const NewsletterPreviewModal: React.FC<{ isOpen: boolean; onClose: () => 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Así llega el correo" subtitle={preview?.subject} maxWidth="2xl">
       {isLoading ? (
-        <Loader label="Armando el informe de hoy" />
+        <Loader label="Armando el informe" />
       ) : preview ? (
         <>
           <iframe
@@ -45,7 +51,7 @@ export const NewsletterPreviewModal: React.FC<{ isOpen: boolean; onClose: () => 
               size="sm"
               icon={<Download size={15} />}
               onClick={() => {
-                window.location.href = API_CONFIG.getEndpoint('/api/v1/newsletter/download-html');
+                window.location.href = NewsletterApiClient.previewUrl('download-html', frequency, topics);
               }}
             >
               Descargar

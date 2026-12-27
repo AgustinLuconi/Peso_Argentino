@@ -1,5 +1,5 @@
 import { escapeHtml } from '../../core/middleware/AdminAuth';
-import { ClosingReport, formatNumber, ReportSection, shortDay } from './closingReport';
+import { ClosingReport, formatNumber, subjectOf, ReportSection, shortDay } from './closingReport';
 
 // Los correos no admiten variables CSS: son los mismos colores que src/index.css
 const C = {
@@ -30,9 +30,10 @@ const changeCell = (change: number | null): string => {
 const renderSection = (section: ReportSection): string => {
   const th = (label: string, align: 'left' | 'right') =>
     `<th align="${align}" style="padding:0 0 8px ${align === 'right' ? 8 : 0}px;font-size:12px;font-weight:400;color:${C.muted};">${escapeHtml(label)}</th>`;
+  const hasChange = section.rows.some((r) => r.change != null);
   const rows = section.rows
     .map((row) => {
-      const cells = [...row.cells.map(text), ...(row.change === undefined ? [] : [changeCell(row.change)])];
+      const cells = [...row.cells.map(text), ...(hasChange ? [changeCell(row.change ?? null)] : [])];
       const note = row.note
         ? `<br><span style="font-size:12px;font-weight:400;color:${C.muted};">${escapeHtml(row.note)}</span>`
         : '';
@@ -45,7 +46,7 @@ ${cells.map((cell) => `<td align="right" valign="top" style="padding:9px 0 9px 8
   return `<tr><td style="padding:28px 16px 0;">
 <h2 style="margin:0 0 10px;font-size:18px;line-height:1.3;color:${C.ink};">${escapeHtml(section.title)}</h2>
 <table role="table" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
-<tr>${th('', 'left')}${section.columns.map((c) => th(c, 'right')).join('')}</tr>
+<tr>${th('', 'left')}${[...section.columns, ...(hasChange && section.changeTitle ? [section.changeTitle] : [])].map((c) => th(c, 'right')).join('')}</tr>
 ${rows}
 </table>
 <p style="margin:8px 0 0;font-size:12px;color:${C.muted};">Fuente: ${escapeHtml(section.source)}.</p>
@@ -73,10 +74,10 @@ ${report.agenda.map((a) => `<tr><td width="64" style="padding:6px 0;font-size:14
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(report.subject)}</title>
+<title>${escapeHtml(subjectOf(report))}</title>
 </head>
 <body style="margin:0;padding:0;background:${C.canvas};${FONT}color:${C.ink};">
-<div style="display:none;max-height:0;overflow:hidden;">${escapeHtml(report.summary[0] ?? '')}</div>
+<div style="display:none;max-height:0;overflow:hidden;">${escapeHtml(report.summary[0]?.text ?? '')}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${C.canvas};${FONT}">
 <tr><td align="center" style="padding:16px 8px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background:${C.card};">
@@ -84,9 +85,9 @@ ${report.agenda.map((a) => `<tr><td width="64" style="padding:6px 0;font-size:14
 <p style="margin:0;font-size:18px;font-weight:700;color:#ffffff;">Peso Argentino</p>
 </td></tr>
 <tr><td style="padding:28px 16px 0;">
-<h1 style="margin:0 0 4px;font-size:26px;line-height:1.2;color:${C.ink};">El cierre del mercado</h1>
+<h1 style="margin:0 0 4px;font-size:26px;line-height:1.2;color:${C.ink};">${escapeHtml(report.title)}</h1>
 <p style="margin:0 0 16px;font-size:14px;color:${C.muted};">${escapeHtml(longDay(report.day))}</p>
-${closed}${report.summary.map((s) => `<p style="margin:0 0 10px;font-size:16px;line-height:1.5;color:${C.ink};">${text(s)}</p>`).join('\n')}
+${closed}${report.summary.map((s) => `<p style="margin:0 0 10px;font-size:16px;line-height:1.5;color:${C.ink};">${text(s.text)}</p>`).join('\n')}
 </td></tr>
 ${report.sections.map(renderSection).join('\n')}
 ${agenda}

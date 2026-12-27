@@ -28,7 +28,7 @@ export interface SubscribeResponse {
   };
 }
 
-/** El correo de cierre de hoy, tal como lo reciben los suscriptores. */
+/** El correo con los datos de ahora, tal como lo reciben los suscriptores. */
 export interface NewsletterPreview {
   readonly version: 2;
   readonly subject: string;
@@ -39,76 +39,76 @@ export const LOCAL_TOPICS: readonly NewsletterTopic[] = [
   {
     id: 'dolar_brecha',
     category: 'local',
-    name: 'Dólar & Brecha Cambiaria',
-    description: 'Cotizaciones en vivo, brecha CCL/Oficial, futuros Rofex y volumen',
-    badge: 'Dólar & Brecha',
+    name: 'Dólar y brecha',
+    description: 'Cotizaciones y diferencia entre el contado con liquidación y el mayorista',
+    badge: 'Dólar y brecha',
   },
   {
     id: 'macro_inflacion',
     category: 'local',
-    name: 'Inflación & Tasas BCRA',
-    description: 'IPC INDEC, tasas de plazos fijos de 32 bancos, LEFI y rendimientos reales',
-    badge: 'Inflación & Tasas BCRA',
+    name: 'Inflación y tasas',
+    description: 'Inflación mensual y en 12 meses, plazo fijo y tasa TAMAR',
+    badge: 'Inflación y tasas',
   },
   {
     id: 'bonos_lecaps',
     category: 'local',
-    name: 'Curva Lecaps & Bonos',
-    description: 'TIRs de AL30/GD30, paridades, curva de Lecaps y licitaciones del Tesoro',
-    badge: 'Curva Lecaps & Bonos',
+    name: 'Bonos y Lecaps',
+    description: 'TIR de los bonos en dólares y tasa de las Lecaps',
+    badge: 'Bonos y Lecaps',
   },
   {
     id: 'acciones_merval',
     category: 'local',
-    name: 'Renta Variable & Merval',
-    description: 'Panel Líder BYMA, ADRs argentinos en Wall Street y balances',
-    badge: 'Renta Variable & Merval',
+    name: 'Acciones argentinas',
+    description: 'Merval y las acciones que más subieron y bajaron',
+    badge: 'Acciones argentinas',
   },
   {
     id: 'rigi_energia',
     category: 'local',
-    name: 'RIGI, Minería & Energía',
-    description: 'Inversiones en Vaca Muerta, GNL, Cobre y Litio',
-    badge: 'RIGI, Minería & Energía',
+    name: 'Energía y minería',
+    description: 'YPF, Pampa, TGS, Vista y Barrick',
+    badge: 'Energía y minería',
   },
   {
     id: 'balance_bcra',
     category: 'local',
-    name: 'Balance BCRA & Reservas',
-    description: 'Compras netas en el MULC, reservas brutas y base monetaria',
-    badge: 'Balance BCRA & Reservas',
+    name: 'Reservas y base monetaria',
+    description: 'Reservas del Banco Central y base monetaria',
+    badge: 'Reservas y base monetaria',
   },
-] as const;
+  {
+    id: 'fmi_deuda_externa',
+    category: 'local',
+    name: 'Riesgo país y deuda',
+    description: 'Riesgo país y próximos pagos de los bonos',
+    badge: 'Riesgo país y deuda',
+  },
+];
 
 export const INTERNATIONAL_TOPICS: readonly NewsletterTopic[] = [
   {
     id: 'fed_tasas_usa',
     category: 'international',
-    name: 'Reserva Federal & Tasas EE.UU.',
-    description: 'Decisiones de la Fed, Treasuries a 10 años y política monetaria',
-    badge: 'Reserva Federal & Tasas EE.UU.',
+    name: 'Tasas de EE.UU.',
+    description: 'Tasa del Tesoro de EE.UU. a 10 años',
+    badge: 'Tasas de EE.UU.',
   },
   {
     id: 'commodities_agro_oil',
     category: 'international',
-    name: 'Commodities (Agro & Petróleo)',
-    description: 'Soja en Chicago, Maíz, Petróleo Brent/WTI y Gas Natural',
-    badge: 'Commodities (Agro & Petróleo)',
+    name: 'Materias primas',
+    description: 'Soja, maíz, petróleo Brent y oro',
+    badge: 'Materias primas',
   },
   {
     id: 'wall_street_global',
     category: 'international',
-    name: 'Wall Street & Mercados Globales',
-    description: 'S&P 500, Nasdaq, VIX y desempeño de Mercados Emergentes',
-    badge: 'Wall Street & Mercados Globales',
+    name: 'Wall Street y Bitcoin',
+    description: 'S&P 500, Nasdaq 100 y Bitcoin',
+    badge: 'Wall Street y Bitcoin',
   },
-  {
-    id: 'fmi_deuda_externa',
-    category: 'international',
-    name: 'FMI & Deuda Soberana',
-    description: 'Revisiones de metas del FMI, vencimientos y Club de París',
-    badge: 'FMI & Deuda Soberana',
-  },
-] as const;
+];
 
 export const ALL_NEWSLETTER_TOPICS = [...LOCAL_TOPICS, ...INTERNATIONAL_TOPICS] as const;

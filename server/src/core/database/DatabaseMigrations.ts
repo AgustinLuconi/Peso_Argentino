@@ -126,6 +126,18 @@ export class DatabaseMigrations {
         CREATE INDEX IF NOT EXISTS idx_newsletter_status ON newsletter_subscribers (status);
       `);
 
+      // Registro de envíos: impide mandar dos veces la misma edición
+      await DatabaseConnection.execute(`
+        CREATE TABLE IF NOT EXISTS newsletter_deliveries (
+          edition VARCHAR(40) NOT NULL,
+          email VARCHAR(255) NOT NULL,
+          status VARCHAR(20) NOT NULL,
+          attempts INTEGER NOT NULL DEFAULT 1,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          PRIMARY KEY (edition, email)
+        );
+      `);
+
       console.log('[Database] ✅ Migraciones en Neon PostgreSQL completadas exitosamente.');
     } catch (err) {
       console.error('[Database] ❌ Error durante migraciones en Neon:', err);

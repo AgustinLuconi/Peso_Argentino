@@ -20,8 +20,8 @@ const FREQUENCIES = [
 
 const FREQUENCY_NOTE: Record<NewsletterFrequency, string> = {
   daily: 'De lunes a viernes, a las 17:30.',
-  weekly: 'Resumen y agenda de la semana.',
-  monthly: 'Balance del cierre de mes.',
+  weekly: 'Los sábados a las 10, con los cambios de la semana.',
+  monthly: 'El último día hábil del mes, a las 17:30.',
 };
 
 const TOPIC_GROUPS = [
@@ -29,11 +29,10 @@ const TOPIC_GROUPS = [
   { title: 'Internacional', topics: INTERNATIONAL_TOPICS },
 ] as const;
 
-/** Suscripción al informe: correo y frecuencia a la vista; temas y alertas, a pedido. */
+/** Suscripción al informe: correo y frecuencia a la vista; temas, a pedido. */
 export const NewsletterSubscriptionCard: React.FC = () => {
   const [email, setEmail] = useState('');
   const [frequency, setFrequency] = useState<NewsletterFrequency>('daily');
-  const [includeBreakingAlerts, setIncludeBreakingAlerts] = useState(true);
   const [selectedTopics, setSelectedTopics] = useState<string[]>(ALL_NEWSLETTER_TOPICS.map((t) => t.id));
   const [showTopics, setShowTopics] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -61,7 +60,7 @@ export const NewsletterSubscriptionCard: React.FC = () => {
     const result = await NewsletterApiClient.subscribe({
       email: cleanEmail,
       frequency,
-      includeBreakingAlerts,
+      includeBreakingAlerts: false,
       topics: selectedTopics,
       source: 'web_portal_footer',
     });
@@ -168,31 +167,27 @@ export const NewsletterSubscriptionCard: React.FC = () => {
                               )}
                             >
                               {selected && <Check size={13} />}
-                              {topic.badge.replace(/ y /g, ' y ')}
+                              {topic.badge}
                             </button>
                           );
                         })}
                       </div>
                     </fieldset>
                   ))}
-                  <label className="flex items-start gap-2.5 text-sm text-muted cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={includeBreakingAlerts}
-                      onChange={(e) => setIncludeBreakingAlerts(e.target.checked)}
-                      className="mt-0.5 h-4 w-4"
-                    />
-                    Avisarme cuando salga el IPC o haya anuncios del BCRA y Economía
-                  </label>
                 </div>
               </div>
             </div>
           </div>
-          <p className="text-xs text-faint">Podés darte de baja o cambiar los temas cuando quieras.</p>
+          <p className="text-xs text-faint">Para cambiar la frecuencia o los temas, suscribite de nuevo con el mismo correo.</p>
         </form>
       )}
 
-      <NewsletterPreviewModal isOpen={isPreviewOpen} onClose={() => setIsPreviewOpen(false)} />
+      <NewsletterPreviewModal
+        isOpen={isPreviewOpen}
+        onClose={() => setIsPreviewOpen(false)}
+        frequency={frequency}
+        topics={selectedTopics}
+      />
     </section>
   );
 };
