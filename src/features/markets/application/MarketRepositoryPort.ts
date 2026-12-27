@@ -23,8 +23,18 @@ export interface SectorContext {
   readonly risks: readonly string[];
 }
 
+export interface PricePoint {
+  /** AAAA-MM-DD */
+  readonly date: string;
+  readonly close: number;
+  /** En dólares contado con liquidación. `null` si no se conoce o el activo ya cotiza en dólares. */
+  readonly closeUsd: number | null;
+}
+
 export interface AssetAnalysis extends MarketAsset {
   readonly context: SectorContext | null;
+  /** Cierres diarios del último año. */
+  readonly history: readonly PricePoint[];
 }
 
 /** Las dos consultas fallan con un error si no hay datos reales. No hay valores de respaldo. */

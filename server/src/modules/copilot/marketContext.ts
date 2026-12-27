@@ -47,7 +47,7 @@ const localTime = (iso: string) =>
 /** Los datos del momento como texto para el modelo. Lo que no respondió no figura. */
 export const describeContext = ({ asOf, report, savings }: MarketContext): string => {
   const lines = [`Fecha y hora de consulta: ${localTime(asOf)} (Argentina).`];
-  if (report?.marketOpened === false) lines.push('Hoy la bolsa no operó: sus precios son de la última rueda.');
+  if (report?.marketOpened === false) lines.push('Hoy no hubo rueda. Los precios de acciones, bonos, MEP y contado con liquidación son de la última rueda, que fue otro día.');
   for (const section of report?.sections ?? []) {
     lines.push('', `${section.title} (fuente: ${section.source})`, ...section.rows.map((r) => `- ${describeRow(section, r)}`));
   }

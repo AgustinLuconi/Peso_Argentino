@@ -51,7 +51,7 @@ describe('Datos para el copiloto', () => {
     expect(text).toContain('- MEP (Calculado con el AL30): Venta $ 1.664,79. Variación del día: 0,26%');
     expect(text).toContain('- Blue: Compra $ 1.685,00, Venta $ 1.705,00\n');
     expect(text).toContain('- Fiwind: 25,00% de TNA (hasta $ 750.000)');
-    expect(text).toContain('Hoy la bolsa no operó');
+    expect(text).toContain('Hoy no hubo rueda');
     expect(text).toContain('domingo, 27 de diciembre de 2026');
   });
 

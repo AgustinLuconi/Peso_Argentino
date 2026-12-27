@@ -1,5 +1,6 @@
 import { getData912History, HistoryRow } from './marketSources';
 import { AssetDefinition } from './marketCatalog';
+import { adjustSplits } from './splits';
 
 const TTL_MS = 12 * 60 * 60 * 1000;
 /** Después de un error se espera antes de volver a pedir el mismo historial. */
@@ -30,7 +31,7 @@ export class HistoryService {
     const cached = this.store.get(key);
     if (cached && cached.expiresAt > Date.now()) return cached.rows;
     try {
-      const rows = (await getData912History(asset.history.kind, asset.history.symbol)).slice(-KEEP_ROWS);
+      const rows = adjustSplits(key, (await getData912History(asset.history.kind, asset.history.symbol)).slice(-KEEP_ROWS));
       this.store.set(key, { rows, expiresAt: Date.now() + (rows.length > 0 ? TTL_MS : RETRY_MS) });
       return rows;
     } catch (error) {

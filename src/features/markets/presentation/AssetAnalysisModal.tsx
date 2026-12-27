@@ -7,6 +7,7 @@ import { TrendIndicator } from '@core/ui/components/TrendIndicator';
 import { decimal, fixed } from '@core/utils/format';
 import { AssetAnalysis } from '../application/MarketRepositoryPort';
 import { BackendMarketRepository } from '../infrastructure/BackendMarketRepository';
+import { AssetPriceChart } from './AssetPriceChart';
 import { formatSource, formatValue, NO_DATA } from './marketFormat';
 
 const repository = new BackendMarketRepository();
@@ -68,6 +69,8 @@ export const AssetAnalysisModal: React.FC<{ ticker: string | null; onClose: () =
             <p className="num text-3xl font-semibold">{formatValue(asset, asset.price)}</p>
             <p className="num mt-1 text-[13px] text-muted">{formatSource(asset)}</p>
           </div>
+
+          <AssetPriceChart key={asset.ticker} asset={asset} />
 
           <dl className="grid grid-cols-2 sm:grid-cols-3 gap-px bg-line border border-line rounded-xl overflow-hidden">
             {facts.map(([label, value]) => (

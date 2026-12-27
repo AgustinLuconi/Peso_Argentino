@@ -2,6 +2,7 @@
  * Consulta las fuentes reales y muestra qué activos tienen precio.
  * Uso: npm run check:mercado
  */
+import { usableRows } from '../src/modules/markets/historyMetrics';
 import { HistoryService } from '../src/modules/markets/HistoryService';
 import { ASSET_CATALOG } from '../src/modules/markets/marketCatalog';
 import { MarketsService } from '../src/modules/markets/MarketsService';
@@ -35,6 +36,21 @@ const main = async () => {
     console.log(`| ${ticker} | ${rows.length} | ${show(a?.variationMonth)} | ${show(a?.variationYear)} | ${show(a?.low52w)} | ${show(a?.high52w)} | ${show(a?.rsi14, 1)} |`);
   }
 
+  console.log('\n| Gráfico | Puntos | Primero | Último | Último en US$ | Precio |\n|---|---|---|---|---|---|');
+  for (const ticker of ['GGAL', 'YPFD', 'MIRG', 'SPY (CEDEAR)', 'AAPL (CEDEAR)', 'AL30D', 'TX28', 'GGAL (EE.UU.)', 'SOJA', 'US10Y', 'BTC', 'ORO']) {
+    const a = await MarketsService.getAssetAnalysis(ticker);
+    const last = a?.history.at(-1);
+    console.log(`| ${ticker} | ${a?.history.length} | ${a?.history[0]?.date} | ${last?.date}: ${show(last?.close)} | ${show(last?.closeUsd)} | ${show(a?.price)} |`);
+  }
+
+  // Un corte nuevo suele ser un split que falta cargar en splits.ts
+  const breaks: string[] = [];
+  for (const def of ASSET_CATALOG) {
+    const rows = await HistoryService.load(def);
+    const usable = usableRows(rows, rows.at(-1)?.close ?? 0, new Date());
+    if (rows.length > 0 && usable.length < Math.min(rows.length, 240)) breaks.push(`${def.ticker}: ${usable.length} de ${rows.length}, desde ${usable[0]?.date}`);
+  }
+  console.log(`\nHistoriales cortados: ${breaks.join(' | ') || 'ninguno'}`);
   const withPrice = overview.assets.filter((a) => a.price !== null).length;
   console.log(`\n${withPrice} de ${overview.assets.length} activos con precio.`);
   process.exit(withPrice / overview.assets.length > 0.8 ? 0 : 1);

@@ -54,16 +54,22 @@ const afterLastBreak = (rows: readonly HistoryRow[]): readonly HistoryRow[] => {
   return rows;
 };
 
+/** Ruedas que se pueden comparar con el precio actual. Vacía si el historial es viejo o está en otra escala. */
+export const usableRows = (allRows: readonly HistoryRow[], price: number, now: Date): readonly HistoryRow[] => {
+  const today = now.getTime();
+  const rows = afterLastBreak(allRows.filter((r) => time(r.date) >= today - 400 * DAY_MS));
+  const last = rows[rows.length - 1];
+  return !last || today - time(last.date) > 15 * DAY_MS || Math.abs(price / last.close - 1) > 0.4 ? [] : rows;
+};
+
 export const computeHistoryMetrics = (
   allRows: readonly HistoryRow[],
   price: number,
   now: Date = new Date()
 ): HistoryMetrics => {
   const today = now.getTime();
-  const rows = afterLastBreak(allRows.filter((r) => time(r.date) >= today - 400 * DAY_MS));
-  const last = rows[rows.length - 1];
-  // Historial viejo o en otra escala que el precio actual: no sirve para comparar
-  if (!last || today - time(last.date) > 15 * DAY_MS || Math.abs(price / last.close - 1) > 0.4) return NO_HISTORY;
+  const rows = usableRows(allRows, price, now);
+  if (rows.length === 0) return NO_HISTORY;
 
   const variationSince = (days: number): number | null => {
     const target = today - days * DAY_MS;
