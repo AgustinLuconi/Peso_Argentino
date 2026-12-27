@@ -45,12 +45,15 @@ const main = async () => {
 
   // Un corte nuevo suele ser un split que falta cargar en splits.ts
   const breaks: string[] = [];
+  const missing: string[] = [];
   for (const def of ASSET_CATALOG) {
     const rows = await HistoryService.load(def);
+    if (def.history && rows.length === 0) missing.push(def.ticker);
     const usable = usableRows(rows, rows.at(-1)?.close ?? 0, new Date());
     if (rows.length > 0 && usable.length < Math.min(rows.length, 240)) breaks.push(`${def.ticker}: ${usable.length} de ${rows.length}, desde ${usable[0]?.date}`);
   }
   console.log(`\nHistoriales cortados: ${breaks.join(' | ') || 'ninguno'}`);
+  console.log(`Sin historial en data912: ${missing.join(', ') || 'ninguno'}`);
   const withPrice = overview.assets.filter((a) => a.price !== null).length;
   console.log(`\n${withPrice} de ${overview.assets.length} activos con precio.`);
   process.exit(withPrice / overview.assets.length > 0.8 ? 0 : 1);

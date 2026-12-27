@@ -1,4 +1,5 @@
 import React from 'react';
+import { InstallApp } from '../../pwa/InstallApp';
 import { NewsletterSubscriptionCard } from '../components/NewsletterSubscriptionCard';
 
 export const Footer: React.FC<{ onShowSources: () => void }> = ({ onShowSources }) => (
@@ -7,6 +8,7 @@ export const Footer: React.FC<{ onShowSources: () => void }> = ({ onShowSources 
       <div id="newsletter-section" className="py-8 sm:py-10">
         <NewsletterSubscriptionCard />
       </div>
+      <InstallApp />
       <div className="py-6 border-t border-line grid gap-4 md:grid-cols-2 text-[13px] leading-relaxed text-muted">
         <p className="max-w-[60ch]">
           Fuentes: DolarApi (dólar), ArgentinaDatos (riesgo país, tasas bancarias, Lecaps y votaciones del Congreso), Argly (IPC, UVA, ICL y CER), BCRA e
