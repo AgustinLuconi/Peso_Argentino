@@ -104,9 +104,9 @@ const NAV_GROUPS: readonly NavGroup[] = [
         label: 'Política y leyes',
         icon: <Scale size={18} />,
         sections: [
-          { id: 'radar', label: 'Riesgo político' },
+          { id: 'votes', label: 'Votaciones' },
           { id: 'rigi', label: 'Inversiones RIGI' },
-          { id: 'laws', label: 'Leyes y decretos' },
+          { id: 'laws', label: 'Normas clave' },
         ],
       },
       {

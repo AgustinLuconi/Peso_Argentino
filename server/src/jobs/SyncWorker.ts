@@ -2,7 +2,6 @@ import { DolarService } from '../modules/dolar/DolarService';
 import { MacroService } from '../modules/macro/MacroService';
 import { RatesService } from '../modules/rates/RatesService';
 import { MarketsService } from '../modules/markets/MarketsService';
-import { PoliticalService } from '../modules/political/PoliticalService';
 import { NewsService } from '../modules/news/NewsService';
 import { EmailDispatcherService } from '../modules/newsletter/EmailDispatcherService';
 
@@ -20,8 +19,7 @@ export class SyncWorker {
         MacroService.getOverview(),
         RatesService.getComparison(),
         MarketsService.getMarketOverview(),
-        PoliticalService.getOverview(),
-        NewsService.getNewsFeed(),
+        NewsService.getFeed(),
       ]);
       console.log(`[SyncWorker] ✅ Caché pre-calentado con éxito en ${Date.now() - start}ms`);
     } catch (e) {

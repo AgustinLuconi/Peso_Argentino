@@ -5,7 +5,7 @@ import { MacroService } from './modules/macro/MacroService';
 import { RatesService } from './modules/rates/RatesService';
 import { MarketsService } from './modules/markets/MarketsService';
 import { BondDetailService } from './modules/bonds/BondDetailService';
-import { PoliticalService } from './modules/political/PoliticalService';
+import { CongressService } from './modules/congress/CongressService';
 import { NewsService } from './modules/news/NewsService';
 import { LlmService } from './modules/llm/application/LlmService';
 import { NewsletterService } from './modules/newsletter/NewsletterService';
@@ -219,29 +219,29 @@ v1Router.get('/bonds/:ticker', async (req: Request, res: Response) => {
   }
 });
 
-// 7. Político & RIGI
-v1Router.get('/political/overview', async (_req: Request, res: Response) => {
+// 7. Votaciones del Congreso
+v1Router.get('/congress/votes', async (_req: Request, res: Response) => {
   try {
-    const data = await PoliticalService.getOverview();
+    const data = await CongressService.getOverview();
+    if (!data) {
+      res.status(503).json({ success: false, error: 'ArgentinaDatos no respondió' });
+      return;
+    }
     res.json({ success: true, data });
   } catch (error: unknown) {
     res.status(500).json({ success: false, error: getErrorMessage(error) });
   }
 });
 
-// 8. Intelligence & Noticias (Edición Diaria en Memoria RAM)
+// 8. Titulares de los medios
 v1Router.get('/news/feed', async (_req: Request, res: Response) => {
   try {
-    const feed = await NewsService.getNewsFeed();
-    res.json({
-      success: true,
-      editionDate: feed.editionDate,
-      editionFormatted: feed.editionFormatted,
-      totalNews: feed.totalNews,
-      nationalCount: feed.nationalCount,
-      internationalCount: feed.internationalCount,
-      data: feed.news,
-    });
+    const data = await NewsService.getFeed();
+    if (!data) {
+      res.status(503).json({ success: false, error: 'Ningún medio respondió' });
+      return;
+    }
+    res.json({ success: true, data });
   } catch (error: unknown) {
     res.status(500).json({ success: false, error: getErrorMessage(error) });
   }
