@@ -255,6 +255,11 @@ export const buildClosingReport = (data: ClosingData): ClosingReport => {
   const mep = quote('mep');
   const al30 = find('AL30D');
   const mepChange = mep && base ? quoteChange(mep) : null;
+  const lowest = worst.at(-1);
+  const movers = present([
+    best[0] ? `la que más subió fue ${best[0].name} (${percent(best[0].change)})` : null,
+    lowest ? `la que más bajó fue ${lowest.name} (${percent(Math.abs(lowest.change))})` : null,
+  ]);
   const summary = present<Tagged>([
     wholesale && ccl
       ? {
@@ -266,11 +271,8 @@ export const buildClosingReport = (data: ClosingData): ClosingReport => {
     mervalChange !== null
       ? { topic: 'acciones_merval', text: `El Merval en pesos ${moved(mervalChange)}${base ? ` ${words.during}` : ''}.` }
       : null,
-    best[0] && worst.length > 0
-      ? {
-          topic: 'acciones_merval',
-          text: `En el panel líder, la que más subió${base ? ` ${words.during}` : ''} fue ${best[0].name} (${percent(best[0].change)}) y la que más bajó, ${worst[worst.length - 1].name} (${percent(Math.abs(worst[worst.length - 1].change))}).`,
-        }
+    movers.length > 0
+      ? { topic: 'acciones_merval', text: `En el panel líder${base ? `, ${words.during}` : ''}, ${movers.join(' y ')}.` }
       : null,
     al30?.tirPercent !== undefined
       ? { topic: 'bonos_lecaps', text: `El AL30 rinde ${percent(al30.tirPercent, 1)} anual en dólares.` }

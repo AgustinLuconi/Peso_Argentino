@@ -150,6 +150,11 @@ describe('Edición semanal', () => {
     expect(stocks?.rows.find((r) => r.label === 'GGAL')?.change).toBeCloseTo(12.1, 6);
   });
 
+  it('si ninguna acción bajó, nombra solo la que más subió', () => {
+    expect(text).toContain('En el panel líder, en la semana, la que más subió fue Grupo Financiero Galicia (12,10%).');
+    expect(text).not.toContain('más bajó');
+  });
+
   it('no muestra una caída falsa por una división de acciones, ni la variación diaria como semanal', () => {
     expect(report.sections.find((s) => s.title === 'Acciones')?.rows.some((r) => r.label === 'YPFD')).toBe(false);
     expect(report.sections.find((s) => s.title === 'Dólar')?.rows.find((r) => r.label === 'Mayorista')?.change).toBeNull();
