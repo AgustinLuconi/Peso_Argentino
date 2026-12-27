@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   Landmark,
   Scale,
+  Database,
   Newspaper,
   Calculator,
   Layers,
@@ -196,6 +197,15 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
         badge: 'Tecla 7',
         keywords: 'noticias titulares economia diarios medios ambito infobae iprofesional la nacion',
         action: () => onNavigate('news-intelligence'),
+      },
+      {
+        id: 'nav-sources',
+        title: 'Fuentes de datos',
+        category: 'Sección',
+        icon: <Database size={16} className="text-muted" />,
+        badge: 'Estado',
+        keywords: 'fuentes datos origen estado bcra dolarapi argentinadatos data912 yahoo',
+        action: () => onNavigate('data-sources'),
       },
 
       // Activos Específicos

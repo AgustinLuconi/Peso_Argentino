@@ -22,11 +22,21 @@ const banks = new LastGood<readonly BankRateDto[]>(30 * 60 * 1000, 2 * 24 * 60 *
 const nonEmpty = <T>(items: readonly T[]): readonly T[] | null => (items.length > 0 ? items : null);
 const get = (path: string) => HttpClient.get<unknown>(`${BASE}/${path}`, { timeoutMs: 12_000 });
 
+/** La fuente a veces repite un banco. Se conserva cada uno con su mejor tasa. */
+export const withoutRepeats = (rates: readonly BankRateDto[]): readonly BankRateDto[] => {
+  const byName = new Map<string, BankRateDto>();
+  for (const rate of rates) {
+    const known = byName.get(rate.entidad);
+    if (!known || rate.tnaClientes > known.tnaClientes) byName.set(rate.entidad, rate);
+  }
+  return [...byName.values()];
+};
+
 export class RatesService {
   /** Plazos fijos a 30 días. Lista vacía si ArgentinaDatos no responde. */
   static async getPlazosFijos(): Promise<readonly BankRateDto[]> {
     const rows = await banks.get('plazo-fijo', async () => nonEmpty(parseBanks(await get('tasas/plazoFijo'))));
-    return (rows ?? []).map((r) => ({ ...r, entidad: bankName(r.entidad) }));
+    return withoutRepeats((rows ?? []).map((r) => ({ ...r, entidad: bankName(r.entidad) })));
   }
 
   /** Cuentas remuneradas, fondos de billeteras y plazos fijos. `null` si no respondió ninguna fuente. */

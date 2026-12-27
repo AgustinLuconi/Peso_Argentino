@@ -7,7 +7,8 @@ import { MarketsService } from './modules/markets/MarketsService';
 import { BondDetailService } from './modules/bonds/BondDetailService';
 import { CongressService } from './modules/congress/CongressService';
 import { NewsService } from './modules/news/NewsService';
-import { LlmService } from './modules/llm/application/LlmService';
+import { CopilotService, parseMessages } from './modules/copilot/CopilotService';
+import { getSourceStatuses } from './core/http/sourceStatus';
 import { NewsletterService } from './modules/newsletter/NewsletterService';
 import { EmailDispatcherService } from './modules/newsletter/EmailDispatcherService';
 import { ReportExporterService } from './modules/reports/ReportExporterService';
@@ -19,7 +20,6 @@ import {
   escapeHtml,
 } from './core/middleware/AdminAuth';
 import { QuotesHistoryRepository } from './core/database/repositories/QuotesHistoryRepository';
-import { AiNewsArchiveRepository } from './core/database/repositories/AiNewsArchiveRepository';
 import { MacroSeriesRepository } from './core/database/repositories/MacroSeriesRepository';
 import { DatabaseConnection } from './core/database/DatabaseConnection';
 
@@ -40,11 +40,7 @@ v1Router.use(globalApiRateLimiter);
 // Health Check & Cache Telemetry
 v1Router.get('/health', async (_req: Request, res: Response) => {
   try {
-    const [totalQuotes, totalNews, llmStatus] = await Promise.all([
-      QuotesHistoryRepository.getTotalRecordsCount(),
-      AiNewsArchiveRepository.getArchiveCount(),
-      LlmService.getEngineStatus(),
-    ]);
+    const totalQuotes = await QuotesHistoryRepository.getTotalRecordsCount();
 
     res.json({
       status: 'ok',
@@ -56,9 +52,7 @@ v1Router.get('/health', async (_req: Request, res: Response) => {
         engine: DatabaseConnection.getEngineName(),
         configured: DatabaseConnection.isConfigured(),
         totalQuoteRecords: totalQuotes,
-        totalClassifiedNews: totalNews,
       },
-      llm: llmStatus,
       rateLimiting: {
         globalLimit: '120 req/min',
         llmLimit: '15 req/min',
@@ -247,49 +241,32 @@ v1Router.get('/news/feed', async (_req: Request, res: Response) => {
   }
 });
 
-// 9. Inteligencia Artificial (LLM / NLP) con Rate Limiting Estricto (15 req/min)
-v1Router.get('/llm/status', async (_req: Request, res: Response) => {
+// 9. Copiloto (15 consultas por minuto)
+v1Router.post('/copilot', llmApiRateLimiter, async (req: Request, res: Response) => {
   try {
-    const status = await LlmService.getEngineStatus();
-    res.json({ success: true, data: status });
+    const messages = parseMessages(req.body?.messages);
+    if (!messages) {
+      res.status(400).json({ success: false, error: 'Falta la pregunta' });
+      return;
+    }
+    res.json({ success: true, data: await CopilotService.answer(messages) });
   } catch (error: unknown) {
     res.status(500).json({ success: false, error: getErrorMessage(error) });
   }
 });
 
-v1Router.post('/llm/classify', llmApiRateLimiter, async (req: Request, res: Response) => {
-  try {
-    const { title, summary, source } = req.body || {};
-    if (!title) {
-      return res.status(400).json({ success: false, error: 'Título requerido para clasificación' });
-    }
-    const result = await LlmService.classify({ title, summary: summary || '', source });
-    res.json({ success: true, data: result });
-  } catch (error: unknown) {
-    res.status(500).json({ success: false, error: getErrorMessage(error) });
-  }
-});
-
-v1Router.post('/llm/chat', llmApiRateLimiter, async (req: Request, res: Response) => {
-  try {
-    const { messages, macroContext } = req.body || {};
-    if (!messages || !Array.isArray(messages)) {
-      return res.status(400).json({ success: false, error: 'Array de mensajes requerido' });
-    }
-    const response = await LlmService.chat(messages, macroContext);
-    res.json({ success: true, data: response });
-  } catch (error: unknown) {
-    res.status(500).json({ success: false, error: getErrorMessage(error) });
-  }
+// Estado medido de cada fuente externa
+v1Router.get('/sources', (_req: Request, res: Response) => {
+  res.json({
+    success: true,
+    data: { version: 1, since: new Date(Date.now() - process.uptime() * 1000).toISOString(), sources: getSourceStatuses() },
+  });
 });
 
 // 10. Telemetría de Base de Datos Neon PostgreSQL
 v1Router.get('/database/stats', async (_req: Request, res: Response) => {
   try {
-    const [quotesHistoryCount, aiNewsArchiveCount] = await Promise.all([
-      QuotesHistoryRepository.getTotalRecordsCount(),
-      AiNewsArchiveRepository.getArchiveCount(),
-    ]);
+    const quotesHistoryCount = await QuotesHistoryRepository.getTotalRecordsCount();
 
     res.json({
       success: true,
@@ -297,7 +274,6 @@ v1Router.get('/database/stats', async (_req: Request, res: Response) => {
         engine: DatabaseConnection.getEngineName(),
         configured: DatabaseConnection.isConfigured(),
         quotesHistoryCount,
-        aiNewsArchiveCount,
       },
     });
   } catch (error: unknown) {

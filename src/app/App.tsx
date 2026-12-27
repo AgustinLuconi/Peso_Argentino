@@ -10,7 +10,8 @@ import { PoliticalAnalysisView } from '@features/political-analysis/presentation
 import { NewsIntelligenceView } from '@features/news-intelligence/presentation/NewsIntelligenceView';
 import { FinancialToolsView } from '@features/financial-tools/presentation/FinancialToolsView';
 import { QuickCurrencyConverter } from '@core/ui/components/QuickCurrencyConverter';
-import { FinancialAiModal } from '@core/ui/components/FinancialAiModal';
+import { CopilotModal } from '@features/copilot/presentation/CopilotModal';
+import { DataSourcesView } from '@features/data-sources/presentation/DataSourcesView';
 import { CommandPaletteModal } from '@core/ui/components/CommandPaletteModal';
 import { KeyboardShortcutsModal } from '@core/ui/components/KeyboardShortcutsModal';
 import { ErrorBoundary } from '@core/ui/components/ErrorBoundary';
@@ -153,10 +154,13 @@ export const App: React.FC = () => {
         {activeFeature === 'financial-tools' && (
           <FinancialToolsView activeSubItem={activeSubItem} />
         )}
+
+        {activeFeature === 'data-sources' && (
+          <DataSourcesView />
+        )}
       </ErrorBoundary>
 
-      {/* Financial AI Copilot Modal (100% Free) */}
-      <FinancialAiModal
+      <CopilotModal
         isOpen={isAiModalOpen}
         onClose={() => setIsAiModalOpen(false)}
       />

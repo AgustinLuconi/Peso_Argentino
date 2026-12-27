@@ -45,6 +45,11 @@ jobs:
         continue-on-error: true
         run: npm run --silent check:noticias | tee -a $GITHUB_STEP_SUMMARY
 
+      - name: 💬 Copiloto con datos en vivo
+        # Sin clave de IA: muestra los datos que recibe y las respuestas fijas
+        continue-on-error: true
+        run: npm run --silent check:copiloto | tee -a $GITHUB_STEP_SUMMARY
+
       - name: ✉️ Correo de cierre con datos en vivo
         # Lo arma y lo muestra; no envía nada
         continue-on-error: true

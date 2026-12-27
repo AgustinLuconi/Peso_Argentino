@@ -29,15 +29,12 @@ Plataforma integral de analítica macroeconómica, seguimiento del mercado cambi
    - **Simulador de Tasa Real (Carry Trade vs Inflación)** con evaluación de tasa real positiva/negativa.
    - Cuadro comparativo de tasas de referencia (LEFI, BADLAR, Plazo Fijo, Caución Bursátil, TM20).
 
-5. **Análisis Político & Regulatorio**:
-   - **Monitor Legislativo**: Seguimiento parlamentario de leyes clave (Ley Bases 27.742, Paquete Fiscal 27.743, DNU 70/2023) con votación nominal y decretos reglamentarios.
-   - **Radar RIGI**: Diagnóstico sectorial del Régimen de Incentivo para Grandes Inversiones (Minería, Oil & Gas, Energías Renovables, Siderurgia).
-   - **Índice de Gobernabilidad Cuantitativo** (Gobernadores aliados, bloques legislativos, aprobación pública).
+5. **Política y leyes**:
+   - Últimas votaciones del Congreso, cifras del RIGI (cargadas a mano, con fecha) y normas clave con enlace oficial.
 
-6. **Intelligence & Copiloto IA (100% Gratuito)**:
-   - **Copiloto Financiero IA**: Asistente interactivo accesible mediante `⌘J` / `Ctrl+J` o botón en barra superior.
-   - **Motor Dual Gratuito**: Integración con Google Gemini Flash (Free Tier) y fallback local instantáneo de 0ms (`FinancialNlpAdapter`).
-   - Clasificación automatizada de noticias financieras en tiempo real (Sentimiento, Nivel de Impacto, Activos Afectados y Mecanismo de Transmisión).
+6. **Noticias y copiloto**:
+   - Titulares reales de Ámbito, Infobae, iProfesional y La Nación, con enlace a cada nota.
+   - Copiloto (`Ctrl+J`): responde con los valores del momento. Usa Google Gemini si hay clave; si no, contesta con explicaciones fijas y esos mismos valores.
 
 7. **Herramientas Financieras & Arbitraje Interactivo**:
    - **Calculadora de Arbitraje & Brechas Cambiarias**: Matriz cruzada de brechas en tiempo real ($N \times N$) y simuladores de Canje Cable (MEP ➔ CCL) y arbitraje Cripto (USDT ➔ MEP) con comisiones de ALyC y parking.
@@ -109,7 +106,7 @@ Para habilitar el modelo Gemini en la nube (100% gratuito de Google AI Studio):
 ```env
 GEMINI_API_KEY=tu_clave_api_gemini_aqui
 ```
-*Si no se proporciona clave, el sistema utiliza de forma transparente el motor local de procesamiento de lenguaje financiero (0ms latencia, sin costos).*
+*Sin clave, el copiloto contesta con explicaciones fijas y los valores del momento, y lo aclara.*
 
 ---
 

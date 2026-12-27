@@ -21,7 +21,8 @@ export type NavigationFeatureId =
   | 'institutional-stats'
   | 'political-analysis'
   | 'news-intelligence'
-  | 'financial-tools';
+  | 'financial-tools'
+  | 'data-sources';
 
 export interface SidebarNavigationProps {
   activeFeature: NavigationFeatureId;
