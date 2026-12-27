@@ -1,3 +1,4 @@
+import { PriceHistoryRepository } from '../../core/database/repositories/PriceHistoryRepository';
 import { getData912History, HistoryRow } from './marketSources';
 import { AssetDefinition } from './marketCatalog';
 import { adjustSplits } from './splits';
@@ -8,13 +9,34 @@ const RETRY_MS = 60 * 60 * 1000;
 /** data912 admite 120 consultas por minuto; se deja margen para los precios. */
 const SPACING_MS = 700;
 const KEEP_ROWS = 300;
+/** Si la base tarda más, se responde sin esperarla. */
+const RESTORE_WAIT_MS = 4000;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** Historiales diarios de data912. Se completan de a uno, sin demorar la respuesta de precios. */
+/**
+ * Historiales diarios de data912. Se completan de a uno, sin demorar la respuesta de precios,
+ * y se guardan en la base: al despertar el servidor ya están y solo se actualizan los vencidos.
+ */
 export class HistoryService {
   private static readonly store = new Map<string, { readonly rows: readonly HistoryRow[]; readonly expiresAt: number }>();
   private static isWarming = false;
+  private static restoring: Promise<void> | null = null;
+
+  /** Lee los historiales guardados, una sola vez. Nunca falla. */
+  static restore(): Promise<void> {
+    this.restoring ??= PriceHistoryRepository.getAll()
+      .then((saved) => {
+        for (const { key, rows, fetchedAt } of saved) {
+          // Lo descargado mientras la base respondía es más nuevo
+          if (rows.length > 0 && !this.store.has(key)) this.store.set(key, { rows: adjustSplits(key, rows), expiresAt: fetchedAt + TTL_MS });
+        }
+      })
+      .catch((error: unknown) => {
+        console.warn('[HistoryService] base de datos:', error instanceof Error ? error.message : error);
+      });
+    return Promise.race([this.restoring, sleep(RESTORE_WAIT_MS)]);
+  }
 
   private static key(asset: AssetDefinition): string | null {
     return asset.history ? `${asset.history.kind}/${asset.history.symbol}` : null;
@@ -28,10 +50,14 @@ export class HistoryService {
   static async load(asset: AssetDefinition): Promise<readonly HistoryRow[]> {
     const key = this.key(asset);
     if (!key || !asset.history) return [];
+    await this.restore();
     const cached = this.store.get(key);
     if (cached && cached.expiresAt > Date.now()) return cached.rows;
     try {
-      const rows = adjustSplits(key, (await getData912History(asset.history.kind, asset.history.symbol)).slice(-KEEP_ROWS));
+      const raw = (await getData912History(asset.history.kind, asset.history.symbol)).slice(-KEEP_ROWS);
+      // Se guarda sin ajustar: si después se carga un split, vale también para lo guardado
+      if (raw.length > 0) void PriceHistoryRepository.save(key, raw).catch(() => undefined);
+      const rows = adjustSplits(key, raw);
       this.store.set(key, { rows, expiresAt: Date.now() + (rows.length > 0 ? TTL_MS : RETRY_MS) });
       return rows;
     } catch (error) {
