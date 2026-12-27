@@ -2,6 +2,8 @@
  * Consulta las fuentes reales y muestra qué activos tienen precio.
  * Uso: npm run check:mercado
  */
+import { usableRows } from '../src/modules/markets/historyMetrics';
+import { getData912History } from '../src/modules/markets/marketSources';
 import { HistoryService } from '../src/modules/markets/HistoryService';
 import { ASSET_CATALOG } from '../src/modules/markets/marketCatalog';
 import { MarketsService } from '../src/modules/markets/MarketsService';
@@ -42,6 +44,20 @@ const main = async () => {
     console.log(`| ${ticker} | ${a?.history.length} | ${a?.history[0]?.date} | ${last?.date}: ${show(last?.close)} | ${show(last?.closeUsd)} | ${show(a?.price)} |`);
   }
 
+  // TEMPORAL
+  for (const k of ['bonds/AL30D', 'bonds/AL30', 'bonds/GD30D', 'bonds/AL30C', 'bonds/S31G7', 'bonds/T15E7']) {
+    try {
+      const r = await getData912History('bonds', k.split('/')[1]);
+      console.log('PRUEBA', k, r.length, JSON.stringify(r.slice(-2)));
+    } catch (e) { console.log('PRUEBA', k, String(e)); }
+  }
+  const breaks: string[] = [];
+  for (const def of ASSET_CATALOG) {
+    const rows = await HistoryService.load(def);
+    const usable = usableRows(rows, rows.at(-1)?.close ?? 0, new Date());
+    if (rows.length > 0 && usable.length < Math.min(rows.length, 240)) breaks.push(`${def.ticker}: ${usable.length} de ${rows.length}, desde ${usable[0]?.date}`);
+  }
+  console.log('PRUEBA cortes', breaks.join(' | '));
   const withPrice = overview.assets.filter((a) => a.price !== null).length;
   console.log(`\n${withPrice} de ${overview.assets.length} activos con precio.`);
   process.exit(withPrice / overview.assets.length > 0.8 ? 0 : 1);
