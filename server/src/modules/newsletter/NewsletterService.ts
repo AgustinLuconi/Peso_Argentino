@@ -4,7 +4,10 @@ import {
   SubscriberRecord,
   NewsletterFrequency,
 } from '../../core/database/repositories/NewsletterRepository';
-import { loadClosingReport } from './closingReport';
+import { localDay } from '../dolar/dollarHistory';
+import { forTopics, loadClosingReport, subjectOf } from './closingReport';
+import { buildEdition } from './editions';
+import { isTopicId, TopicId } from './topics';
 import { renderEmail } from './emailTemplate';
 
 export interface NewsletterPreview {
@@ -14,88 +17,88 @@ export interface NewsletterPreview {
 }
 
 export interface NewsletterTopic {
-  readonly id: string;
+  readonly id: TopicId;
   readonly category: 'local' | 'international';
   readonly name: string;
   readonly description: string;
   readonly badge: string;
 }
 
+/** Las descripciones tienen que coincidir con lo que trae el correo (ver `closingReport.ts`). */
 export const NEWSLETTER_TOPICS: readonly NewsletterTopic[] = [
-  // 🇦🇷 Mercado Local & Soberano
   {
     id: 'dolar_brecha',
     category: 'local',
-    name: 'Dólar & Brecha Cambiaria',
-    description: 'Cotizaciones en vivo, brecha CCL/Oficial, futuros Rofex y volumen',
-    badge: 'Dólar & Brecha',
+    name: 'Dólar y brecha',
+    description: 'Cotizaciones y diferencia entre el contado con liquidación y el mayorista',
+    badge: 'Dólar y brecha',
   },
   {
     id: 'macro_inflacion',
     category: 'local',
-    name: 'Inflación & Tasas BCRA',
-    description: 'IPC INDEC, tasas de plazos fijos de 32 bancos, LEFI y rendimientos reales',
-    badge: 'Inflación & Tasas BCRA',
+    name: 'Inflación y tasas',
+    description: 'Inflación mensual y en 12 meses, plazo fijo y tasa TAMAR',
+    badge: 'Inflación y tasas',
   },
   {
     id: 'bonos_lecaps',
     category: 'local',
-    name: 'Curva Lecaps & Bonos',
-    description: 'TIRs de AL30/GD30, paridades, curva de Lecaps y licitaciones del Tesoro',
-    badge: 'Curva Lecaps & Bonos',
+    name: 'Bonos y Lecaps',
+    description: 'TIR de los bonos en dólares y tasa de las Lecaps',
+    badge: 'Bonos y Lecaps',
   },
   {
     id: 'acciones_merval',
     category: 'local',
-    name: 'Renta Variable & Merval',
-    description: 'Panel Líder BYMA, ADRs argentinos en Wall Street y balances corporativos',
-    badge: 'Renta Variable & Merval',
+    name: 'Acciones argentinas',
+    description: 'Merval y las acciones que más subieron y bajaron',
+    badge: 'Acciones argentinas',
   },
   {
     id: 'rigi_energia',
     category: 'local',
-    name: 'RIGI, Minería & Energía',
-    description: 'Grandes inversiones en Vaca Muerta, GNL, Cobre y Litio en el marco RIGI',
-    badge: 'RIGI, Minería & Energía',
+    name: 'Energía y minería',
+    description: 'YPF, Pampa, TGS, Vista y Barrick',
+    badge: 'Energía y minería',
   },
   {
     id: 'balance_bcra',
     category: 'local',
-    name: 'Balance BCRA & Reservas',
-    description: 'Compras netas en el MULC, reservas brutas y evolución de la base monetaria',
-    badge: 'Balance BCRA & Reservas',
+    name: 'Reservas y base monetaria',
+    description: 'Reservas del Banco Central y base monetaria',
+    badge: 'Reservas y base monetaria',
   },
-
-  // 🌎 Mercado Internacional & Geopolítica
   {
     id: 'fed_tasas_usa',
     category: 'international',
-    name: 'Reserva Federal & Tasas EE.UU.',
-    description: 'Decisiones de la Fed, Treasuries a 10 años y política monetaria de EE.UU.',
-    badge: 'Reserva Federal & Tasas EE.UU.',
+    name: 'Tasas de EE.UU.',
+    description: 'Tasa del Tesoro de EE.UU. a 10 años',
+    badge: 'Tasas de EE.UU.',
   },
   {
     id: 'commodities_agro_oil',
     category: 'international',
-    name: 'Commodities (Agro & Petróleo)',
-    description: 'Precios de Soja en Chicago, Maíz, Petróleo Brent/WTI y Gas Natural',
-    badge: 'Commodities (Agro & Petróleo)',
+    name: 'Materias primas',
+    description: 'Soja, maíz, petróleo Brent y oro',
+    badge: 'Materias primas',
   },
   {
     id: 'wall_street_global',
     category: 'international',
-    name: 'Wall Street & Mercados Globales',
-    description: 'S&P 500, Nasdaq, VIX y desempeño de Mercados Emergentes',
-    badge: 'Wall Street & Mercados Globales',
+    name: 'Wall Street y Bitcoin',
+    description: 'S&P 500, Nasdaq 100 y Bitcoin',
+    badge: 'Wall Street y Bitcoin',
   },
   {
     id: 'fmi_deuda_externa',
-    category: 'international',
-    name: 'FMI & Deuda Soberana',
-    description: 'Revisiones de metas del Fondo Monetario, vencimientos y Club de París',
-    badge: 'FMI & Deuda Soberana',
+    category: 'local',
+    name: 'Riesgo país y deuda',
+    description: 'Riesgo país y próximos pagos de los bonos',
+    badge: 'Riesgo país y deuda',
   },
-] as const;
+];
+
+const FREQUENCIES = ['daily', 'weekly', 'monthly'] as const satisfies readonly NewsletterFrequency[];
 
 export class NewsletterService {
   private static readonly EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
@@ -129,13 +132,13 @@ export class NewsletterService {
       ? (data.frequency as NewsletterFrequency)
       : 'daily';
 
-    const includeBreakingAlerts = data.includeBreakingAlerts ?? true;
+    const includeBreakingAlerts = data.includeBreakingAlerts ?? false;
 
     // Si no seleccionó tópicos, por defecto suscribir a todos
     const validTopicIds = NEWSLETTER_TOPICS.map((t) => t.id);
     const selectedTopics =
       Array.isArray(data.topics) && data.topics.length > 0
-        ? data.topics.filter((t) => validTopicIds.includes(t))
+        ? data.topics.filter(isTopicId)
         : validTopicIds;
 
     const input: SubscriberInput = {
@@ -190,17 +193,28 @@ export class NewsletterService {
     return {
       activeSubscribers,
       availableFrequencies: [
-        { id: 'daily', name: 'Diario al Cierre', schedule: 'Lunes a Viernes 17:30 hs' },
-        { id: 'weekly', name: 'Semanal', schedule: 'Fines de semana' },
-        { id: 'monthly', name: 'Cierre Mensual', schedule: 'Último día hábil del mes' },
+        { id: 'daily', name: 'Diario al Cierre', schedule: 'De lunes a viernes, 17:30' },
+        { id: 'weekly', name: 'Semanal', schedule: 'Los sábados, 10:00' },
+        { id: 'monthly', name: 'Cierre Mensual', schedule: 'El último día hábil del mes, 17:30' },
       ],
       topics: NEWSLETTER_TOPICS,
     };
   }
 
-  /** El informe de hoy, igual al que reciben los suscriptores pero sin enlace de baja. */
-  static async getPreview(): Promise<NewsletterPreview | null> {
-    const report = await loadClosingReport();
-    return report && { version: 2, subject: report.subject, html: renderEmail(report, null) };
+  /** El informe con los datos de ahora, igual al que reciben los suscriptores pero sin enlace de baja. */
+  static async getPreview(
+    frequency: NewsletterFrequency = 'daily',
+    topics: readonly string[] = []
+  ): Promise<NewsletterPreview | null> {
+    const full = await loadClosingReport(buildEdition(frequency, localDay(new Date())));
+    if (!full) return null;
+    const report = forTopics(full, topics);
+    return { version: 2, subject: subjectOf(report), html: renderEmail(report, null) };
+  }
+
+  /** Lee la frecuencia y los temas de una dirección web, descartando lo que no exista. */
+  static parsePreviewQuery(query: { readonly frequency?: unknown; readonly topics?: unknown }) {
+    const frequency = FREQUENCIES.find((f) => f === query.frequency) ?? 'daily';
+    return { frequency, topics: String(query.topics ?? '').split(',').filter(isTopicId) };
   }
 }

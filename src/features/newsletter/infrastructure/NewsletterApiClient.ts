@@ -1,5 +1,6 @@
 import { API_CONFIG } from '@core/config/api.config';
 import {
+  NewsletterFrequency,
   SubscribeRequest,
   SubscribeResponse,
   NewsletterPreview,
@@ -36,10 +37,15 @@ export class NewsletterApiClient {
     }
   }
 
-  /** El correo de hoy. `null` si el servidor no tiene datos reales para armarlo. */
-  static async getPreview(): Promise<NewsletterPreview | null> {
+  /** Dirección del correo de muestra o de su descarga, con las opciones elegidas. */
+  static previewUrl(path: 'sample-preview' | 'download-html', frequency: NewsletterFrequency, topics: readonly string[]): string {
+    return `${this.BASE_URL}/${path}?${new URLSearchParams({ frequency, topics: topics.join(',') })}`;
+  }
+
+  /** El correo con los datos de ahora. `null` si el servidor no tiene datos reales para armarlo. */
+  static async getPreview(frequency: NewsletterFrequency, topics: readonly string[]): Promise<NewsletterPreview | null> {
     try {
-      const res = await fetch(`${this.BASE_URL}/sample-preview`, { signal: AbortSignal.timeout(90_000) });
+      const res = await fetch(this.previewUrl('sample-preview', frequency, topics), { signal: AbortSignal.timeout(90_000) });
       if (!res.ok) return null;
       const { data }: { data?: NewsletterPreview } = await res.json();
       // La versión anterior del servidor devolvía cifras fijas: no se aceptan

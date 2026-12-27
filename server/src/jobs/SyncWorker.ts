@@ -10,7 +10,6 @@ export class SyncWorker {
   private static timer30s: NodeJS.Timeout | null = null;
   private static timer15m: NodeJS.Timeout | null = null;
   private static timer1m: NodeJS.Timeout | null = null;
-  private static lastDispatchedDate: string | null = null;
 
   static async warmUpAll() {
     console.log('[SyncWorker] 🔄 Pre-calentando caché del servidor con APIs gratuitas...');
@@ -54,33 +53,12 @@ export class SyncWorker {
       }
     }, 15 * 60 * 1000);
 
-    // 3. Scheduler de Despacho Diario de Newsletter (17:30 hs Lunes a Viernes)
+    // 3. Correos: cada minuto se fija si hay una edición que ya debería haber salido
     this.timer1m = setInterval(async () => {
       try {
-        const now = new Date();
-        const baTime = now.toLocaleTimeString('es-AR', {
-          timeZone: 'America/Argentina/Buenos_Aires',
-          hour12: false,
-          hour: '2-digit',
-          minute: '2-digit',
-        });
-        const baDay = now.toLocaleDateString('es-AR', {
-          timeZone: 'America/Argentina/Buenos_Aires',
-          weekday: 'short',
-        });
-        const todayStr = now.toISOString().slice(0, 10);
-
-        const isWeekday = !['sáb', 'dom', 'sat', 'sun'].some((d) =>
-          baDay.toLowerCase().startsWith(d)
-        );
-
-        if (isWeekday && baTime === '17:30' && this.lastDispatchedDate !== todayStr) {
-          this.lastDispatchedDate = todayStr;
-          console.log('[SyncWorker] ⏰ 17:30 hs (Cierre de Mercado): Despachando Briefing Financiero diario...');
-          await EmailDispatcherService.dispatchDailyBatch();
-        }
+        await EmailDispatcherService.dispatchDue();
       } catch (e) {
-        console.warn('[SyncWorker] Error en el comprobador del scheduler:', e);
+        console.warn('[SyncWorker] Error al enviar los correos:', e);
       }
     }, 60 * 1000);
   }

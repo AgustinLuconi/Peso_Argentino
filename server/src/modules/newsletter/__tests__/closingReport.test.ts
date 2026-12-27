@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Indicator, MacroOverviewDto } from '../../macro/MacroService';
 import { NO_HISTORY } from '../../markets/historyMetrics';
 import type { MarketAssetDto } from '../../markets/MarketsService';
-import { buildClosingReport, ClosingData } from '../closingReport';
+import { buildClosingReport, ClosingData, forTopics, subjectOf } from '../closingReport';
+import { buildEdition } from '../editions';
+import type { PeriodBase } from '../periodChanges';
 import { unsubscribeUrlFor } from '../EmailDispatcherService';
 import { renderEmail } from '../emailTemplate';
 
@@ -39,7 +41,8 @@ const NO_MACRO: MacroOverviewDto = {
 };
 
 const base: ClosingData = {
-  now: new Date('2026-12-23T20:30:00Z'),
+  edition: buildEdition('daily', '2026-12-23'),
+  base: null,
   dollars: [
     { type: 'mayorista', buyPrice: 1620, sellPrice: 1629, variation24h: 0.1, isImplied: false },
     { type: 'ccl', buyPrice: 1748.8, sellPrice: 1751.3, variation24h: null, isImplied: false },
@@ -68,13 +71,13 @@ const section = (data: ClosingData, title: string) => buildClosingReport(data).s
 
 describe('Correo de cierre', () => {
   it('resume el día con las cifras recibidas', () => {
-    const { summary, subject } = buildClosingReport(base);
-    const text = summary.join(' ');
+    const report = buildClosingReport(base);
+    const text = report.summary.map((s) => s.text).join(' ');
     expect(text).toContain('la brecha es de 7,5%');
     expect(text).toContain('US$ 52.115 millones al 22/12, US$ 16 millones menos');
     expect(text).toContain('El AL30 rinde 13,5% anual');
     expect(text).not.toContain('Merval');
-    expect(subject).toBe('Cierre del 23/12: dólar MEP a $ 1.665 y riesgo país en 791');
+    expect(subjectOf(report)).toBe('Cierre del 23/12: dólar MEP a $ 1.665 y riesgo país en 791');
   });
 
   it('un MEP calculado con el AL30 muestra un solo precio y lo aclara', () => {
@@ -99,14 +102,57 @@ describe('Correo de cierre', () => {
 
   it('reconoce un feriado bursátil', () => {
     expect(buildClosingReport(base).marketOpened).toBe(true);
-    expect(buildClosingReport({ ...base, now: new Date('2026-12-25T20:30:00Z') }).marketOpened).toBe(false);
+    expect(buildClosingReport({ ...base, edition: buildEdition('daily', '2026-12-25') }).marketOpened).toBe(false);
   });
 
   it('escapa el texto en el HTML y no inventa un enlace de baja', () => {
-    const report = { ...buildClosingReport(base), summary: ['<b>x</b>'] };
+    const report = { ...buildClosingReport(base), summary: [{ text: '<b>x</b>', topic: 'dolar_brecha' as const }] };
     const html = renderEmail(report, null);
     expect(html).toContain('&lt;b&gt;x&lt;/b&gt;');
     expect(html).not.toContain('Darme de baja');
+  });
+});
+
+describe('Temas elegidos', () => {
+  it('manda solo las filas, las frases y el asunto de esos temas', () => {
+    const report = forTopics(buildClosingReport(base), ['balance_bcra']);
+    expect(report.sections.map((s) => s.title)).toEqual(['Reservas, tasas e inflación']);
+    expect(report.sections[0].rows.map((r) => r.label)).toEqual(['Reservas del BCRA, en millones']);
+    expect(report.summary).toHaveLength(1);
+    expect(subjectOf(report)).toBe('Cierre del 23/12');
+  });
+
+  it('sin una elección válida va completo', () => {
+    const report = buildClosingReport(base);
+    expect(forTopics(report, ['all'])).toBe(report);
+    expect(forTopics(report, [])).toBe(report);
+  });
+});
+
+describe('Edición semanal', () => {
+  const start: PeriodBase = {
+    dollars: new Map([['mep', 1600]]),
+    assets: new Map([['GGAL', 5000], ['YPFD', 66500]]),
+    indices: new Map([['S&P Merval en pesos', 2_800_000]]),
+    reserves: 51_900,
+    countryRisk: 811,
+  };
+  const report = buildClosingReport({ ...base, edition: buildEdition('weekly', '2026-12-26'), base: start });
+  const text = report.summary.map((s) => s.text).join(' ');
+
+  it('compara con el inicio de la semana', () => {
+    expect(report.subjectBase).toBe('Resumen de la semana al 26/12');
+    expect(text).toContain('El dólar MEP subió 4,05% en la semana.');
+    expect(text).toContain('US$ 215 millones más que hace una semana');
+    expect(text).toContain('791 puntos, 20 menos que hace una semana');
+    const stocks = report.sections.find((s) => s.title === 'Acciones');
+    expect(stocks?.changeTitle).toBe('Semana');
+    expect(stocks?.rows.find((r) => r.label === 'GGAL')?.change).toBeCloseTo(12.1, 6);
+  });
+
+  it('no muestra una caída falsa por una división de acciones, ni la variación diaria como semanal', () => {
+    expect(report.sections.find((s) => s.title === 'Acciones')?.rows.some((r) => r.label === 'YPFD')).toBe(false);
+    expect(report.sections.find((s) => s.title === 'Dólar')?.rows.find((r) => r.label === 'Mayorista')?.change).toBeNull();
   });
 });
 
