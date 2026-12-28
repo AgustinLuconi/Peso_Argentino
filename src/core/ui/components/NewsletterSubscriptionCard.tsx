@@ -29,12 +29,12 @@ const TOPIC_GROUPS = [
   { title: 'Internacional', topics: INTERNATIONAL_TOPICS },
 ] as const;
 
-/** Suscripción al informe: correo y frecuencia a la vista; temas, a pedido. */
+/** Suscripción al informe: el correo a la vista; frecuencia y temas, a pedido. */
 export const NewsletterSubscriptionCard: React.FC = () => {
   const [email, setEmail] = useState('');
   const [frequency, setFrequency] = useState<NewsletterFrequency>('daily');
   const [selectedTopics, setSelectedTopics] = useState<string[]>(ALL_NEWSLETTER_TOPICS.map((t) => t.id));
-  const [showTopics, setShowTopics] = useState(false);
+  const [showOptions, setShowOptions] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
@@ -70,22 +70,23 @@ export const NewsletterSubscriptionCard: React.FC = () => {
     else setErrorMessage(result.message);
   };
 
+  const allTopics = selectedTopics.length === ALL_NEWSLETTER_TOPICS.length;
+  const frequencyLabel = FREQUENCIES.find((f) => f.id === frequency)?.label;
+
   return (
-    <section aria-labelledby="newsletter-title" className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12">
+    <section aria-labelledby="newsletter-title" className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12">
       <div>
-        <h2 id="newsletter-title" className="text-xl">
-          El cierre del mercado en tu correo
-        </h2>
-        <p className="mt-2 text-sm leading-relaxed text-muted max-w-[48ch]">
-          Dólar, brecha, bonos, tasas y Banco Central en un informe gratuito.
+        <h2 id="newsletter-title">El cierre del mercado en tu correo</h2>
+        <p className="mt-1 text-sm leading-relaxed text-muted">
+          Un informe gratuito.{' '}
+          <button
+            type="button"
+            onClick={() => setIsPreviewOpen(true)}
+            className="font-medium text-brand underline underline-offset-4 decoration-brand/40 hover:decoration-brand"
+          >
+            Ver un ejemplo
+          </button>
         </p>
-        <button
-          type="button"
-          onClick={() => setIsPreviewOpen(true)}
-          className="mt-3 text-sm font-medium text-brand underline underline-offset-4 decoration-brand/40 hover:decoration-brand"
-        >
-          Ver un ejemplo
-        </button>
       </div>
 
       {isSuccess ? (
@@ -99,8 +100,8 @@ export const NewsletterSubscriptionCard: React.FC = () => {
           </div>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} noValidate className="space-y-4">
-          <div className="flex flex-col sm:flex-row gap-2">
+        <form onSubmit={handleSubmit} noValidate>
+          <div className="flex gap-2">
             <input
               id="newsletter-email"
               type="email"
@@ -112,73 +113,71 @@ export const NewsletterSubscriptionCard: React.FC = () => {
               onChange={(e) => setEmail(e.target.value)}
               placeholder="nombre@correo.com"
               disabled={loading}
-              className="app-input-control h-10"
+              className="app-input-control h-10 min-w-0"
             />
-            <Button type="submit" loading={loading}>
+            <Button type="submit" loading={loading} className="shrink-0">
               Suscribirme
             </Button>
           </div>
           {errorMessage && (
-            <p id="newsletter-error" role="alert" className="text-sm text-down">
+            <p id="newsletter-error" role="alert" className="mt-2 text-sm text-down">
               {errorMessage}
             </p>
           )}
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <Segmented options={FREQUENCIES} value={frequency} onChange={setFrequency} label="Frecuencia" />
-            <span className="text-[13px] text-muted">{FREQUENCY_NOTE[frequency]}</span>
-          </div>
+          <button
+            type="button"
+            aria-expanded={showOptions}
+            onClick={() => setShowOptions((v) => !v)}
+            className="mt-2 inline-flex items-center gap-1.5 py-1 text-[13px] text-muted hover:text-ink"
+          >
+            <span>
+              {frequencyLabel}, {allTopics ? 'todos los temas' : `${selectedTopics.length} de ${ALL_NEWSLETTER_TOPICS.length} temas`}.{' '}
+              <span className="font-medium text-brand">Cambiar</span>
+            </span>
+            <ChevronDown size={15} className={clsx('transition-transform duration-300', showOptions && 'rotate-180')} />
+          </button>
 
-          <div>
-            <button
-              type="button"
-              aria-expanded={showTopics}
-              onClick={() => setShowTopics((v) => !v)}
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-ink hover:text-brand"
-            >
-              Elegir temas
-              <span className="num font-normal text-muted">
-                {selectedTopics.length} de {ALL_NEWSLETTER_TOPICS.length}
-              </span>
-              <ChevronDown size={16} className={clsx('transition-transform duration-300', showTopics && 'rotate-180')} />
-            </button>
-
-            <div className={clsx('accordion-content-wrapper', showTopics && 'is-open')}>
-              <div className="accordion-content-inner">
-                <div className="pt-4 space-y-4">
-                  {TOPIC_GROUPS.map((group) => (
-                    <fieldset key={group.title}>
-                      <legend className="label mb-2">{group.title}</legend>
-                      <div className="flex flex-wrap gap-2">
-                        {group.topics.map((topic) => {
-                          const selected = selectedTopics.includes(topic.id);
-                          return (
-                            <button
-                              key={topic.id}
-                              type="button"
-                              aria-pressed={selected}
-                              title={topic.description}
-                              onClick={() => toggleTopic(topic.id)}
-                              className={clsx(
-                                'app-pill-btn',
-                                selected
-                                  ? 'bg-brand/10 border-brand/30 text-brand'
-                                  : 'border-line text-muted hover:border-faint hover:text-ink'
-                              )}
-                            >
-                              {selected && <Check size={13} />}
-                              {topic.badge}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </fieldset>
-                  ))}
+          <div className={clsx('accordion-content-wrapper', showOptions && 'is-open')}>
+            <div className="accordion-content-inner">
+              {/* Cerrado no se puede recorrer con el teclado */}
+              <div className={clsx('pt-3 space-y-4', !showOptions && 'invisible')}>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <Segmented options={FREQUENCIES} value={frequency} onChange={setFrequency} label="Frecuencia" />
+                  <span className="text-[13px] text-muted">{FREQUENCY_NOTE[frequency]}</span>
                 </div>
+                {TOPIC_GROUPS.map((group) => (
+                  <fieldset key={group.title}>
+                    <legend className="label mb-2">{group.title}</legend>
+                    <div className="flex flex-wrap gap-2">
+                      {group.topics.map((topic) => {
+                        const selected = selectedTopics.includes(topic.id);
+                        return (
+                          <button
+                            key={topic.id}
+                            type="button"
+                            aria-pressed={selected}
+                            title={topic.description}
+                            onClick={() => toggleTopic(topic.id)}
+                            className={clsx(
+                              'app-pill-btn',
+                              selected
+                                ? 'bg-brand/10 border-brand/30 text-brand'
+                                : 'border-line text-muted hover:border-faint hover:text-ink'
+                            )}
+                          >
+                            {selected && <Check size={13} />}
+                            {topic.badge}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                ))}
+                <p className="text-xs text-faint">Si ya estás suscripto, dejá el mismo correo para guardar los cambios.</p>
               </div>
             </div>
           </div>
-          <p className="text-xs text-faint">Para cambiar la frecuencia o los temas, suscribite de nuevo con el mismo correo.</p>
         </form>
       )}
 

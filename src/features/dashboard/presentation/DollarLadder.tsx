@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Pin, PinOff } from 'lucide-react';
 import { clsx } from 'clsx';
+import { useFavorites } from '@core/favorites/favorites';
 import { AnimatedNumber } from '@core/ui/components/AnimatedNumber';
+import { Button } from '@core/ui/components/Button';
 import { TrendIndicator } from '@core/ui/components/TrendIndicator';
 import { DollarType, MarketQuote } from '../domain/MarketQuote';
 import { DOLLAR_DETAILS } from './dollarDetails';
@@ -19,6 +21,7 @@ const COLUMNS =
 export const DollarLadder: React.FC<{ quotes: MarketQuote[] }> = ({ quotes }) => {
   const [openType, setOpenType] = useState<DollarType | null>(null);
   const [isOpened, setIsOpened] = useState(false);
+  const { isFavorite: isPinned, toggle: togglePin } = useFavorites('dollars');
 
   useEffect(() => {
     const id = requestAnimationFrame(() => requestAnimationFrame(() => setIsOpened(true)));
@@ -34,6 +37,8 @@ export const DollarLadder: React.FC<{ quotes: MarketQuote[] }> = ({ quotes }) =>
   const pad = (hi - lo || 1) * 0.04;
   const at = (v: number) => ((v - lo + pad) / (hi - lo + pad * 2)) * 100;
   const zero = at(official);
+  // Los fijados van primero; dentro de cada grupo sigue el orden por precio
+  const ordered = [...rows.filter((q) => isPinned(q.type)), ...rows.filter((q) => !isPinned(q.type))];
 
   return (
     <div className="app-card-surface overflow-hidden">
@@ -52,7 +57,7 @@ export const DollarLadder: React.FC<{ quotes: MarketQuote[] }> = ({ quotes }) =>
       </div>
 
       <ul>
-        {rows.map((quote, i) => {
+        {ordered.map((quote, i) => {
           const details = DOLLAR_DETAILS[quote.type];
           const sell = quote.sellPrice.amount;
           const gap = (sell / official - 1) * 100;
@@ -75,6 +80,7 @@ export const DollarLadder: React.FC<{ quotes: MarketQuote[] }> = ({ quotes }) =>
               >
                 <span className="font-semibold text-[15px]">
                   {details.shortName}
+                  {isPinned(quote.type) && <Pin size={13} className="ml-1.5 inline -mt-0.5 fill-sol text-sol" aria-label="fijado arriba" />}
                   <span className="num block lg:hidden mt-0.5 text-xs font-normal text-muted">
                     Compra {price(quote.buyPrice.amount)}
                   </span>
@@ -149,6 +155,17 @@ export const DollarLadder: React.FC<{ quotes: MarketQuote[] }> = ({ quotes }) =>
                       </div>
                     ))}
                   </dl>
+                  <div className="px-4 sm:px-6 pb-5">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      tabIndex={isOpen ? 0 : -1}
+                      icon={isPinned(quote.type) ? <PinOff size={15} /> : <Pin size={15} />}
+                      onClick={() => togglePin(quote.type)}
+                    >
+                      {isPinned(quote.type) ? 'Dejar de fijar' : 'Fijar arriba'}
+                    </Button>
+                  </div>
                 </div>
               </div>
             </li>

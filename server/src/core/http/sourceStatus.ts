@@ -3,6 +3,7 @@ const SOURCES = [
   { id: 'dolarapi', host: 'dolarapi.com' },
   { id: 'argentinadatos', host: 'argentinadatos.com' },
   { id: 'bcra', host: 'bcra.gob.ar' },
+  { id: 'datosgob', host: 'datos.gob.ar' },
   { id: 'argly', host: 'argly.com.ar' },
   { id: 'data912', host: 'data912.com' },
   { id: 'yahoo', host: 'finance.yahoo.com' },

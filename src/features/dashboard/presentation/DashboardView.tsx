@@ -9,10 +9,10 @@ import { LoadError } from '@core/ui/components/LoadError';
 import { PageHeader } from '@core/ui/components/PageHeader';
 import { DashboardMetricsDto } from '../application/DashboardRepositoryPort';
 import { DolarApiQuoteRepository } from '../infrastructure/DolarApiQuoteRepository';
+import { FavoriteAssets } from '@features/markets/presentation/FavoriteAssets';
 import { DollarLadder } from './DollarLadder';
 import { MacroPanel } from './MacroPanel';
 import { BreachHistoryChart } from './BreachHistoryChart';
-import { ExecutiveSummaryCard } from './ExecutiveSummaryCard';
 
 const REFRESH_EVERY_MS = 30_000;
 const repository = new DolarApiQuoteRepository();
@@ -129,6 +129,8 @@ export const DashboardView: React.FC<{ activeSubItem?: string | null }> = ({ act
         <DollarLadder quotes={data.quotes} />
       </section>
 
+      <FavoriteAssets />
+
       <section id="macro-section" aria-labelledby="macro-title">
         <h2 id="macro-title" className="mb-3">
           La economía hoy
@@ -142,13 +144,8 @@ export const DashboardView: React.FC<{ activeSubItem?: string | null }> = ({ act
         )}
       </section>
 
-      <section id="breach-section" className="grid gap-4 sm:gap-6 xl:grid-cols-3">
-        {official && ccl && (
-          <div className="xl:col-span-2 min-w-0">
-            <BreachHistoryChart current={{ official: official.amount, ccl: ccl.amount }} />
-          </div>
-        )}
-        <ExecutiveSummaryCard />
+      <section id="breach-section">
+        {official && ccl && <BreachHistoryChart current={{ official: official.amount, ccl: ccl.amount }} />}
       </section>
     </div>
   );

@@ -3,6 +3,7 @@ import { Card } from '@core/ui/components/Card';
 import { Loader } from '@core/ui/components/Loader';
 import { LoadError } from '@core/ui/components/LoadError';
 import { PageHeader } from '@core/ui/components/PageHeader';
+import { useFavorites } from '@core/favorites/favorites';
 import { Tabs } from '@core/ui/components/Tabs';
 import { AssetCategory } from '../domain/MarketAsset';
 import { AssetAnalysisModal } from './AssetAnalysisModal';
@@ -12,9 +13,10 @@ import { MervalIndicesHeader } from './MervalIndicesHeader';
 import { SovereignBondsCurveView } from './SovereignBondsCurveView';
 import { useMarkets } from './useMarkets';
 
-type TabId = AssetCategory | 'lecaps';
+type TabId = AssetCategory | 'lecaps' | 'favoritos';
 
 const TABS = [
+  { id: 'favoritos', label: 'Favoritos' },
   { id: 'panel-lider', label: 'Panel líder' },
   { id: 'panel-general', label: 'Panel general' },
   { id: 'cedears', label: 'CEDEARs' },
@@ -31,6 +33,7 @@ const NOTES: Partial<Record<TabId, string>> = {
   'cripto-divisas': 'De las monedas mostramos solo el precio: DolarApi no publica cuánto variaron.',
   'bonos-pesos':
     'Ajustan por inflación (CER). Todavía no calculamos su tasa real, así que mostramos precio y variaciones. El TX28 y el DICP devuelven capital en cuotas: parte de la baja de su precio se debe a eso, no a una pérdida.',
+  favoritos: 'Se guardan en este navegador: en otro dispositivo vas a tener que elegirlos de nuevo.',
   commodities: 'Los granos cotizan en centavos por bushel en Chicago; los pasamos a dólares por tonelada.',
 };
 
@@ -39,7 +42,8 @@ export const MarketsView: React.FC<{
   activeSubItem?: string | null;
 }> = ({ onSelectBondDetail, activeSubItem }) => {
   const { data, hasFailed, retry } = useMarkets();
-  const [activeTab, setActiveTab] = useState<TabId>('panel-lider');
+  const { ids: favorites } = useFavorites('assets');
+  const [activeTab, setActiveTab] = useState<TabId>(favorites.length > 0 ? 'favoritos' : 'panel-lider');
   const [analysisTicker, setAnalysisTicker] = useState<string | null>(null);
   const explorerRef = useRef<HTMLDivElement>(null);
   const isReady = data !== null;
@@ -64,7 +68,9 @@ export const MarketsView: React.FC<{
     );
   }
 
-  const assets = data.assets.filter((a) => a.category === activeTab && a.tem === undefined);
+  const assets = data.assets.filter((a) =>
+    activeTab === 'favoritos' ? favorites.includes(a.ticker) : a.category === activeTab && a.tem === undefined
+  );
 
   return (
     <div className="space-y-6 animate-page-enter">
@@ -78,7 +84,7 @@ export const MarketsView: React.FC<{
       <div ref={explorerRef}>
         <Card className="space-y-5">
           <Tabs
-            tabs={[...TABS]}
+            tabs={TABS.map((t) => (t.id === 'favoritos' && favorites.length > 0 ? { ...t, count: favorites.length } : t))}
             activeTab={activeTab}
             onChange={(id) => setActiveTab(TABS.find((t) => t.id === id)?.id ?? 'panel-lider')}
           />
@@ -88,7 +94,14 @@ export const MarketsView: React.FC<{
               en unos minutos.
             </p>
           )}
-          {activeTab === 'lecaps' ? (
+          {activeTab === 'favoritos' && assets.length === 0 ? (
+            <div className="py-10 text-center">
+              <h3>Todavía no elegiste favoritos</h3>
+              <p className="mx-auto mt-1.5 max-w-[46ch] text-sm text-muted">
+                Tocá la estrella al lado de un activo y lo vas a ver acá y en la pantalla del dólar.
+              </p>
+            </div>
+          ) : activeTab === 'lecaps' ? (
             <LecapsPanel assets={data.assets} />
           ) : activeTab === 'bonos-usd' ? (
             <SovereignBondsCurveView bonds={assets} onSelect={setAnalysisTicker} onOpenBond={onSelectBondDetail} />

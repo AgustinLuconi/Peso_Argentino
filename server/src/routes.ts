@@ -20,7 +20,7 @@ import {
   escapeHtml,
 } from './core/middleware/AdminAuth';
 import { QuotesHistoryRepository } from './core/database/repositories/QuotesHistoryRepository';
-import { MacroSeriesRepository } from './core/database/repositories/MacroSeriesRepository';
+import { getTradeSummary } from './modules/macro/tradeBalance';
 import { DatabaseConnection } from './core/database/DatabaseConnection';
 
 export const v1Router = Router();
@@ -122,10 +122,14 @@ v1Router.get('/macro/overview', async (_req: Request, res: Response) => {
   }
 });
 
-v1Router.get('/macro/series', async (_req: Request, res: Response) => {
+v1Router.get('/macro/trade', async (_req: Request, res: Response) => {
   try {
-    const series = await MacroSeriesRepository.getAvailableSeries();
-    res.json({ success: true, count: series.length, data: series });
+    const data = await getTradeSummary();
+    if (!data) {
+      res.status(503).json({ success: false, error: 'datos.gob.ar no respondió' });
+      return;
+    }
+    res.json({ success: true, data });
   } catch (error: unknown) {
     res.status(500).json({ success: false, error: getErrorMessage(error) });
   }
@@ -143,9 +147,7 @@ v1Router.get('/macro/series/:code', async (req: Request, res: Response) => {
       res.json({ success: true, count: data.length, seriesCode: code, data });
       return;
     }
-    const limit = Number(req.query.limit) || 120;
-    const series = await MacroSeriesRepository.getSeries(code, limit);
-    res.json({ success: true, count: series.length, seriesCode: code, data: series });
+    res.status(404).json({ success: false, error: 'Serie desconocida' });
   } catch (error: unknown) {
     res.status(500).json({ success: false, error: getErrorMessage(error) });
   }

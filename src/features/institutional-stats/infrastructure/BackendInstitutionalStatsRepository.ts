@@ -2,6 +2,7 @@ import { API_CONFIG } from '@core/config/api.config';
 import { MacroOverview } from '@core/domain/MacroOverview';
 import { TimeSeries } from '@core/domain/TimeSeries';
 import { CACHE_TTL, smartCache } from '@core/infrastructure/SmartCacheAdapter';
+import { getTradeSummary } from './TradeRepository';
 import { InstitutionalStatsDto, InstitutionalStatsRepositoryPort } from '../application/InstitutionalStatsRepositoryPort';
 
 const TIMEOUT_MS = 90_000;
@@ -24,10 +25,18 @@ const loadSeries = async (code: string, name: string, unit: string, scale = 1): 
   }
 };
 
+const loadTradeSeries = async (): Promise<TimeSeries> => {
+  const points = await getTradeSummary().then(
+    ({ series }) => series.map((m) => ({ timestamp: m.period, value: Math.round(m.balance) })),
+    () => []
+  );
+  return new TimeSeries('Balanza comercial', 'USD M', points);
+};
+
 export class BackendInstitutionalStatsRepository implements InstitutionalStatsRepositoryPort {
   getInstitutionalStats(): Promise<InstitutionalStatsDto> {
     return smartCache.getOrFetch<InstitutionalStatsDto>(
-      'institutional_stats_v2',
+      'institutional_stats_v3',
       async () => {
         const [macro, inflationIndec, grossReservesSeries, monetaryBaseSeries, tradeBalanceSeries] = await Promise.all([
           request<MacroOverview>('/api/v1/macro/overview'),
@@ -35,7 +44,7 @@ export class BackendInstitutionalStatsRepository implements InstitutionalStatsRe
           loadSeries('reservas', 'Reservas brutas del BCRA', 'USD M'),
           // Llega en miles de millones y se muestra en billones
           loadSeries('base_monetaria', 'Base monetaria', '$ B', 1 / 1000),
-          loadSeries('balanza_comercial', 'Superávit comercial', 'USD M'),
+          loadTradeSeries(),
         ]);
         if (macro.version !== 2) throw new Error('El servidor todavía no tiene los datos nuevos');
         return { macro, series: { inflationIndec, grossReservesSeries, monetaryBaseSeries, tradeBalanceSeries } };

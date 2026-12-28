@@ -5,7 +5,7 @@ import { NewsletterSubscriptionCard } from '../components/NewsletterSubscription
 export const Footer: React.FC<{ onShowSources: () => void }> = ({ onShowSources }) => (
   <footer className="mt-10 border-t border-line bg-card pb-20 lg:pb-0">
     <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
-      <div id="newsletter-section" className="py-8 sm:py-10">
+      <div id="newsletter-section" className="py-6 sm:py-8">
         <NewsletterSubscriptionCard />
       </div>
       <InstallApp />
