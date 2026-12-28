@@ -76,8 +76,7 @@ export const DataSourcesView: React.FC = () => {
         </ul>
       </Card>
       <p className="max-w-[80ch] text-[13px] leading-relaxed text-muted">
-        Son mediciones del servidor desde que arrancó, {timeAgo(report.since)}. El tiempo es la mediana de las últimas consultas. La balanza comercial y las
-        cifras del RIGI se cargan a mano, con su fecha.
+        Son mediciones del servidor desde que arrancó, {timeAgo(report.since)}. El tiempo es la mediana de las últimas consultas. Las cifras del RIGI se cargan a mano, con su fecha.
       </p>
     </div>
   );

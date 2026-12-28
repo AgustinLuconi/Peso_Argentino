@@ -1,4 +1,5 @@
 import { ClosingReport, formatNumber, loadClosingReport, ReportRow, ReportSection } from '../newsletter/closingReport';
+import { getTradeSummary, TradePeriod, TradeSummary } from '../macro/tradeBalance';
 import { RatesService } from '../rates/RatesService';
 import type { SavingsKind, SavingsOption } from '../rates/savingsOptions';
 
@@ -7,6 +8,7 @@ export interface MarketContext {
   readonly asOf: string;
   readonly report: ClosingReport | null;
   readonly savings: readonly SavingsOption[];
+  readonly trade: TradeSummary | null;
 }
 
 const KINDS: readonly (readonly [SavingsKind, string])[] = [
@@ -44,8 +46,11 @@ export const bestSavings = (options: readonly SavingsOption[]): { readonly title
 const localTime = (iso: string) =>
   new Date(iso).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', dateStyle: 'full', timeStyle: 'short' });
 
+const describeTrade = (p: TradePeriod): string =>
+  `exportaciones US$ ${formatNumber(p.exports.value, 0)} millones, importaciones US$ ${formatNumber(p.imports.value, 0)} millones, saldo US$ ${formatNumber(p.balance, 0)} millones`;
+
 /** Los datos del momento como texto para el modelo. Lo que no respondió no figura. */
-export const describeContext = ({ asOf, report, savings }: MarketContext): string => {
+export const describeContext = ({ asOf, report, savings, trade }: MarketContext): string => {
   const lines = [`Fecha y hora de consulta: ${localTime(asOf)} (Argentina).`];
   if (report?.marketOpened === false) {
     lines.push(`Hoy no hubo rueda. Los precios de acciones, bonos, MEP y contado con liquidación son del ${report.lastSession}, la última rueda.`);
@@ -59,15 +64,20 @@ export const describeContext = ({ asOf, report, savings }: MarketContext): strin
   for (const group of bestSavings(savings)) {
     lines.push('', `${group.title} con mejor tasa (fuente: ArgentinaDatos)`, ...group.options.map((o) => `- ${describeSaving(o)}`));
   }
+  if (trade) {
+    lines.push('', 'Balanza comercial (fuente: INDEC)', `- Mes ${trade.period}: ${describeTrade(trade.month)}`);
+    if (trade.yearToDate) lines.push(`- Acumulado de enero a ${trade.period}: ${describeTrade(trade.yearToDate)}`);
+  }
   if (lines.length === 1) lines.push('', 'Las fuentes no respondieron: no hay ningún valor disponible.');
   return lines.join('\n');
 };
 
 /** Nunca falla: si una fuente no responde, esa parte queda vacía. */
 export const loadMarketContext = async (): Promise<MarketContext> => {
-  const [report, savings] = await Promise.all([
+  const [report, savings, trade] = await Promise.all([
     loadClosingReport().catch(() => null),
     RatesService.getComparison().catch(() => null),
+    getTradeSummary(),
   ]);
-  return { asOf: new Date().toISOString(), report, savings: savings?.options ?? [] };
+  return { asOf: new Date().toISOString(), report, savings: savings?.options ?? [], trade };
 };

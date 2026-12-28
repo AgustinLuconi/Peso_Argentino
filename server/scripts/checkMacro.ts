@@ -5,6 +5,7 @@
 import { DolarService } from '../src/modules/dolar/DolarService';
 import { getBreachHistory } from '../src/modules/dolar/dollarHistory';
 import { MacroService } from '../src/modules/macro/MacroService';
+import { getTradeSummary } from '../src/modules/macro/tradeBalance';
 import { RatesService } from '../src/modules/rates/RatesService';
 import { ReportExporterService } from '../src/modules/reports/ReportExporterService';
 
@@ -23,6 +24,8 @@ const main = async () => {
     const rows = await MacroService.getMonthlySeries(code);
     console.log(`- ${code}: ${rows?.length ?? 0} meses, de ${rows?.[0].period} (${rows?.[0].value}) a ${rows?.at(-1)?.period} (${rows?.at(-1)?.value})`);
   }
+  const trade = await getTradeSummary();
+  console.log(`- balanza: ${trade?.series.length ?? 0} meses, hasta ${trade?.period}. Mes: ${JSON.stringify(trade?.month)}. Año: ${JSON.stringify(trade?.yearToDate)}`);
   const breach = await getBreachHistory();
   console.log(`- brecha: ${breach?.length ?? 0} días, de ${breach?.[0].date} a ${breach?.at(-1)?.date}`);
   console.log(`- informe CSV: ${(await ReportExporterService.generateMarketCsv()).split('\r\n').length} líneas`);

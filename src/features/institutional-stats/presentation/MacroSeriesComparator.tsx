@@ -21,7 +21,7 @@ export const MacroSeriesComparator: React.FC<{ series: MacroComparativeData }> =
     { id: 'inflation', label: 'Inflación mensual' },
     { id: 'reserves', label: displayCurrency === 'ARS' ? 'Reservas ($ billones)' : 'Reservas BCRA (USD M)' },
     { id: 'monetaryBase', label: displayCurrency === 'USD' ? 'Base Monetaria (USD M)' : 'Base Monetaria ($ billones)' },
-    { id: 'tradeBalance', label: displayCurrency === 'ARS' ? 'Balanza ($ billones)' : 'Superávit comercial (USD M)' },
+    { id: 'tradeBalance', label: displayCurrency === 'ARS' ? 'Balanza ($ billones)' : 'Balanza comercial (USD M)' },
   ];
 
   const currentSeries =

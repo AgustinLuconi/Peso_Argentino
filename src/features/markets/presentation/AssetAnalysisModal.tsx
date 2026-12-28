@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { useApp } from '@app/providers/AppContext';
 import { Button } from '@core/ui/components/Button';
+import { FavoriteButton } from '@core/favorites/FavoriteButton';
 import { Modal } from '@core/ui/components/Modal';
 import { TrendIndicator } from '@core/ui/components/TrendIndicator';
 import { decimal, fixed } from '@core/utils/format';
@@ -65,9 +66,12 @@ export const AssetAnalysisModal: React.FC<{ ticker: string | null; onClose: () =
       )}
       {asset && (
         <div className="space-y-6">
-          <div>
-            <p className="num text-3xl font-semibold">{formatValue(asset, asset.price)}</p>
-            <p className="num mt-1 text-[13px] text-muted">{formatSource(asset)}</p>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="num text-3xl font-semibold">{formatValue(asset, asset.price)}</p>
+              <p className="num mt-1 text-[13px] text-muted">{formatSource(asset)}</p>
+            </div>
+            <FavoriteButton kind="assets" id={asset.ticker} name={asset.ticker} showLabel />
           </div>
 
           <AssetPriceChart key={asset.ticker} asset={asset} />

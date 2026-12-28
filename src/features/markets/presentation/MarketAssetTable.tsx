@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Search } from 'lucide-react';
 import { clsx } from 'clsx';
+import { FavoriteButton } from '@core/favorites/FavoriteButton';
 import { Column, Table } from '@core/ui/components/Table';
 import { TrendIndicator } from '@core/ui/components/TrendIndicator';
 import { decimal, fixed } from '@core/utils/format';
@@ -71,9 +72,12 @@ export const MarketAssetTable: React.FC<MarketAssetTableProps> = ({ assets, onSe
     {
       header: 'Activo',
       accessor: (a) => (
-        <div className="min-w-[7rem] max-w-[15rem]">
-          <span className="block text-sm font-semibold">{a.ticker}</span>
-          <span className="block text-xs text-muted">{a.name}</span>
+        <div className="flex items-center gap-1 -ml-2.5 min-w-[9rem] max-w-[17rem]">
+          <FavoriteButton kind="assets" id={a.ticker} name={a.ticker} />
+          <div className="min-w-0">
+            <span className="block text-sm font-semibold">{a.ticker}</span>
+            <span className="block text-xs text-muted">{a.name}</span>
+          </div>
         </div>
       ),
       rawAccessor: (a) => a.ticker,

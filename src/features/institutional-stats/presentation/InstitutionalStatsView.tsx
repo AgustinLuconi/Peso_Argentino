@@ -13,14 +13,6 @@ import { PageHeader } from '@core/ui/components/PageHeader';
 
 const repository = new BackendInstitutionalStatsRepository();
 
-/** Cifras cargadas a mano: el INDEC no ofrece una API para este dato. No se actualizan solas. */
-const TRADE_SUMMARY = {
-  exportsUsd: 68_200_000_000,
-  importsUsd: 53_700_000_000,
-  surplusUsd: 14_500_000_000,
-  period: 'Acumulado anual',
-};
-
 export const InstitutionalStatsView: React.FC<{
   activeSubItem?: string | null;
 }> = ({ activeSubItem }) => {
@@ -100,7 +92,7 @@ export const InstitutionalStatsView: React.FC<{
           <InterestRatesTable />
         </div>
         <div className="lg:col-span-1">
-          <TradeBalanceCard tradeSummary={TRADE_SUMMARY} />
+          <TradeBalanceCard />
         </div>
       </div>
     </div>

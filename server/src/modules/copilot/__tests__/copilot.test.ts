@@ -39,12 +39,13 @@ const report: ClosingReport = {
 const context: MarketContext = {
   asOf: '2026-12-27T17:00:00.000Z',
   report,
+  trade: null,
   savings: [
     { id: 'a', name: 'Banco Bica', kind: 'term', tna: 24, minimum: null, limit: null, note: null, date: null },
     { id: 'b', name: 'Fiwind', kind: 'account', tna: 25, minimum: null, limit: 750_000, note: null, date: null },
   ],
 };
-const empty: MarketContext = { asOf: context.asOf, report: null, savings: [] };
+const empty: MarketContext = { asOf: context.asOf, report: null, savings: [], trade: null };
 
 describe('Datos para el copiloto', () => {
   it('describe cada valor con su columna y omite lo que falta', () => {

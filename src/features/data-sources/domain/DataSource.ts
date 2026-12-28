@@ -7,6 +7,7 @@ export const SOURCES = [
     url: 'https://argentinadatos.com',
   },
   { id: 'bcra', name: 'Banco Central', provides: 'Reservas, base monetaria, tasas, UVA e inflación', url: 'https://www.bcra.gob.ar' },
+  { id: 'datosgob', name: 'Datos Argentina', provides: 'Exportaciones, importaciones y saldo comercial del INDEC', url: 'https://datos.gob.ar' },
   { id: 'argly', name: 'Argly', provides: 'Inflación mensual y próxima fecha del INDEC', url: 'https://argly.com.ar' },
   { id: 'data912', name: 'data912', provides: 'Acciones, CEDEARs y bonos, con demora', url: 'https://data912.com' },
   { id: 'yahoo', name: 'Yahoo Finance', provides: 'Índices, materias primas, cripto y Wall Street', url: 'https://finance.yahoo.com' },
